@@ -75,6 +75,12 @@ main{padding:10px 14px 30px;max-width:1000px;margin:0 auto}
 #albums>.add-al{min-height:64px;grid-column:1/-1}
 .srch{display:flex;gap:8px;margin:14px 0 4px}.srch input{flex:1;min-width:0;font:700 1.15rem "Noto Sans TC",sans-serif;padding:12px 14px;border-radius:14px;border:3px solid var(--line);background:var(--paper);color:var(--ink)}
 .srch button{font:900 1.05rem "Noto Sans TC",sans-serif;padding:0 16px;border-radius:14px;border:3px solid var(--line);background:var(--paper);color:var(--ink)}
+.sect{font:900 1.3rem "Noto Sans TC",sans-serif;margin:18px 4px 10px}
+.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,170px),1fr));gap:12px}
+.pcard{display:block;width:100%;padding:0;border:0;background:var(--paper);border-radius:18px;overflow:hidden;box-shadow:0 4px 14px rgba(80,40,30,.12);cursor:pointer;text-align:center;color:inherit;font:inherit}
+.pcard img,.pcard i{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--sky);font-style:normal;font-size:3rem;line-height:1;display:grid;place-items:center}
+.pcard b{display:block;font-size:1.1rem;padding:8px 6px 0}.pcard span{display:block;color:var(--soft);font-size:.8rem;padding:0 6px 10px}
+.dayh{font-size:1rem;margin:14px 4px 8px;color:var(--soft)}
 .sres h2{font:900 1.2rem "Noto Sans TC",sans-serif;margin:18px 0 10px}
 .add-al{border:3px dashed var(--line);background:transparent;box-shadow:none;min-height:180px;display:grid;place-items:center;font:900 1.15rem "Noto Sans TC",sans-serif;color:var(--soft)}
 /* 相簿內 */
@@ -218,7 +224,7 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
     <div class="tools"><button class="btn" data-big>字放大</button><button class="btn" data-reload>重新整理</button><button class="btn" id="logoutBtn"><span data-me>登出</span></button></div>
     <div class="install" id="installBox" hidden></div>
   </header>
-  <main><button class="big-btn cal-go" id="calBtn">📅 家族行事曆・生日提醒</button><div class="srch"><input id="q" type="search" placeholder="🔍 搜尋人名、相簿、日期" enterkeyhint="search"><button id="qx" hidden>清除</button></div><div class="sres" id="sres" hidden></div><div class="albums" id="albums"><p class="empty">相簿載入中，請稍等…</p></div></main>
+  <main><button class="big-btn cal-go" id="calBtn">📅 家族行事曆・生日提醒</button><div class="srch"><input id="q" type="search" placeholder="🔍 搜尋人名、相簿、日期" enterkeyhint="search"><button id="qx" hidden>清除</button></div><div class="sres" id="sres" hidden></div><div id="people"></div><div class="albums" id="albums"><p class="empty">相簿載入中，請稍等…</p></div></main>
 </section>
 
 <!-- 單本相簿 -->
@@ -390,12 +396,15 @@ function renderHome(){
     var age=a.birth?label(months(a.birth,new Date())):'';
     return'<button class="al" data-a="'+esc(a.id)+'"><div class="cv">'+(ps[0]?'<img loading="lazy" alt="" src="'+pthumb(ps[0],800)+'">':BOOK)+'</div><div class="t"><b>'+esc(a.name)+'</b><span>'+n+' 個照片和影片'+(age?'・'+esc(age):'')+'</span></div></button>'}).join('');
   $('albums').innerHTML='<button class="al add-al" id="newAl">＋ 新增一本相簿</button>'+html;
+  var cnt={},cov={};D.photos.forEach(function(p){(p.people||[]).forEach(function(n){cnt[n]=(cnt[n]||0)+1;if(p.kind!=='video'&&(!cov[n]||(p.taken||'')>(cov[n].taken||'')))cov[n]=p})});
+  var ns=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]});
+  $('people').innerHTML=ns.length?'<h2 class="sect">👥 家人</h2><div class="pcards">'+ns.map(function(n){return'<button class="pcard" data-pn="'+esc(n)+'">'+(cov[n]?'<img loading="lazy" alt="" src="'+pthumb(cov[n],400)+'">':'<i>👤</i>')+'<b>'+esc(n)+'</b><span>'+cnt[n]+' 張</span></button>'}).join('')+'</div><h2 class="sect">📚 相簿</h2>':'';
   doSearch();
 }
 /* ---------- 搜尋 ---------- */
 var openAfter=null;
 function doSearch(){var q=($('q').value||'').trim().toLowerCase();$('qx').hidden=!q;
-  if(!q||!loaded){$('sres').hidden=true;$('albums').hidden=false;return}
+  if(!q||!loaded){$('sres').hidden=true;$('albums').hidden=false;$('people').hidden=false;return}
   var keys=q.split(/\s+/),names={};D.albums.forEach(function(a){names[a.id]=a.name});
   function hay(t){var d=t||'',y=d.slice(0,4),m=+d.slice(5,7),dd=+d.slice(8,10);return d?[d,d.replace(/-/g,'/'),y+'/'+m+'/'+dd,m+'/'+dd,y+'年'+m+'月',m+'月'+dd,m+'月'].join(' '):''}
   function hit(txt){txt=txt.toLowerCase();return keys.every(function(k){return txt.indexOf(k)>=0})}
@@ -405,16 +414,19 @@ function doSearch(){var q=($('q').value||'').trim().toLowerCase();$('qx').hidden
   if(als.length)html+='<h2>相簿（'+als.length+'）</h2><div class="albums">'+als.map(function(a){return'<button class="al" data-a="'+esc(a.id)+'"><div class="t"><b>'+esc(a.name)+'</b></div></button>'}).join('')+'</div>';
   if(ps.length)html+='<h2>照片和影片（'+ps.length+(ps.length>60?'，先列 60 個':'')+'）</h2><div class="grid">'+ps.slice(0,60).map(function(p){return'<button class="ph" data-sp="'+esc(p.id)+'" data-sa="'+esc(p.album)+'"><img loading="lazy" alt="" src="'+pthumb(p,600)+'" onerror="this.style.opacity=.3">'+(p.kind==='video'?'<b class="vb">▶ 影片</b>':'')+'<span>'+esc(p.caption||pretty(p.taken))+'</span></button>'}).join('')+'</div>';
   if(!html)html='<p class="empty">找不到「'+esc(q)+'」<br>可以試試名字、日期（例如 11/19）、或誰放的</p>';
-  $('sres').innerHTML=html;$('sres').hidden=false;$('albums').hidden=true}
+  $('sres').innerHTML=html;$('sres').hidden=false;$('albums').hidden=true;$('people').hidden=true}
 $('q').addEventListener('input',doSearch);
 $('qx').onclick=function(){$('q').value='';doSearch()};
 $('sres').addEventListener('click',function(e){var b=e.target.closest('[data-sp]');if(b){openAfter=b.dataset.sp;location.hash='album-'+b.dataset.sa;return}b=e.target.closest('[data-a]');if(b)location.hash='album-'+b.dataset.a});
+$('people').addEventListener('click',function(e){var b=e.target.closest('[data-pn]');if(b)location.hash='person-'+encodeURIComponent(b.dataset.pn)});
 $('albums').addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(b){location.hash='album-'+b.dataset.a;return}if(e.target.closest('#newAl'))albumForm(null)});
 
 /* ---------- 換頁（用網址 # 記住在哪本相簿） ---------- */
 function route(){if(!store.get('session'))return;
   if(location.hash==='#cal'){A=null;closeV();$('home').hidden=true;$('one').hidden=true;$('calv').hidden=false;loadCal();return}
-  $('calv').hidden=true;var m=/^#album-(.+)$/.exec(location.hash);
+  $('calv').hidden=true;var pm=/^#person-(.+)$/.exec(location.hash);
+  if(pm){var pn='';try{pn=decodeURIComponent(pm[1])}catch(e){}A=personAlbum(pn);$('home').hidden=true;$('one').hidden=false;renderAlbum();return}
+  var m=/^#album-(.+)$/.exec(location.hash);
   if(m){A=D.albums.filter(function(a){return a.id===m[1]})[0]||null;
     if(!A){if(loaded){location.hash='';return}}
     $('home').hidden=true;$('one').hidden=false;if(A)renderAlbum();else{$('aTitle').textContent='載入中…';$('album').innerHTML=''}}
@@ -422,15 +434,18 @@ function route(){if(!store.get('session'))return;
 window.addEventListener('hashchange',function(){window.scrollTo(0,0);route()});
 $('backBtn').onclick=function(){if(location.hash)location.hash='';else route()};
 
+function personAlbum(n){var b='';D.albums.forEach(function(a){if(a.birth&&(a.name.replace(/寶寶$/,'').trim()===n||a.name===n))b=a.birth});return{id:'person:'+n,person:n,name:n,birth:b,folder:''}}
 function renderAlbum(){if(!A)return;
-  $('aTitle').textContent=A.name;document.title=A.name+'・'+D.title;
+  var P=!!A.person;$('addBtn').hidden=P;$('infoBtn').hidden=P;$('allBtn').hidden=P;$('scanBtn').hidden=P;document.querySelector('#one .wishes').hidden=P;
+  $('aTitle').textContent=(P?'👤 ':'')+A.name;document.title=A.name+'・'+D.title;
   if(A.birth){var days=Math.floor((new Date()-new Date(A.birth))/864e5)+1,m=months(A.birth,new Date());
     $('aAge').innerHTML=days>0?esc(A.name)+'今天出生第 <b>'+days+'</b> 天'+(m>=1?'<br>'+esc(label(m)):''):'還沒出生';}
   else $('aAge').textContent='';
   $('allBtn').href=A.folder;
   $('wTitle').textContent=A.birth?'給'+A.name+'說句話':'留言';
-  list=D.photos.filter(function(p){return p.album===A.id}).sort(function(a,b){return(b.taken||'').localeCompare(a.taken||'')||b.at-a.at});
-  if(!list.length){$('album').innerHTML='<p class="empty">這本相簿還沒有照片。<br>按上面紅色按鈕「放照片、影片」就可以放第一張。</p>';$('jump').hidden=true;}
+  list=D.photos.filter(function(p){return P?(p.people||[]).indexOf(A.person)>=0:p.album===A.id}).sort(function(a,b){return(b.taken||'').localeCompare(a.taken||'')||b.at-a.at});
+  if(P&&!A.birth)$('aAge').textContent=list.length?'共 '+list.length+' 張照片和影片':'';
+  if(!list.length){$('album').innerHTML=P?'<p class="empty">還沒有標了「'+esc(A.person)+'」的照片。<br>打開照片按「標人名」或「認人臉」就會出現在這裡。</p>':'<p class="empty">這本相簿還沒有照片。<br>按上面紅色按鈕「放照片、影片」就可以放第一張。</p>';$('jump').hidden=true;}
   else{
     var groups=[],map={};
     list.forEach(function(p,i){var ym=(p.taken||'').slice(0,7)||'其他';if(!map[ym]){map[ym]={ym:ym,items:[]};groups.push(map[ym])}map[ym].items.push(i)});
@@ -440,7 +455,9 @@ function renderAlbum(){if(!A)return;
       var ages=A.birth?g.items.map(function(i){return months(A.birth,list[i].taken)}).filter(function(m){return m!==null}):[];
       var age='';if(ages.length){var lo=Math.min.apply(null,ages),hi=Math.max.apply(null,ages);age=hi<0?'出生之前':(lo===hi?label(lo):label(Math.max(lo,0))+'～'+label(hi))}
       html+='<section class="month" id="m'+esc(g.ym)+'"><h2>'+(mo?mo+' 月':'其他')+'<small>'+(age?esc(age)+'・':'')+g.items.length+' 個</small></h2><div class="grid">';
+      var lastD=null;
       g.items.forEach(function(i){var p=list[i];
+        if(P&&p.taken&&p.taken!==lastD){lastD=p.taken;var dn=g.items.filter(function(j){return list[j].taken===p.taken}).length,dd=new Date(p.taken+'T00:00:00');html+='</div><h3 class="dayh">'+(dd.getMonth()+1)+'/'+dd.getDate()+'（'+'日一二三四五六'.charAt(dd.getDay())+'）・'+dn+' 個</h3><div class="grid">'}
         html+='<button class="ph" data-i="'+i+'"><img loading="lazy" alt="'+esc(p.caption||'照片')+'" src="'+pthumb(p,600)+'" onerror="this.style.opacity=.3">'+(p.kind==='video'?'<b class="vb">▶ 影片</b>':'')+'<span>'+esc(p.caption||pretty(p.taken))+'</span></button>'});
       html+='</div></section>'});
     $('album').innerHTML=html;
