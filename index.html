@@ -561,7 +561,7 @@ $('vedit').onclick=function(){var p=list[cur];if(!p)return;
 $('vdel').onclick=function(){var p=list[cur];if(!p)return;ask('確定要刪除這個'+(p.kind==='video'?'影片':'照片')+'嗎？','刪除',function(){closeV();api('deletePhoto',p.id,me()).then(load,function(e){if(e.code!=='auth')done('刪除失敗')})})};
 
 /* ---------- 誰在照片裡 ---------- */
-function allNames(){var s=[];(D.names||[]).forEach(function(n){if(s.indexOf(n)<0)s.push(n)});D.photos.forEach(function(p){(p.people||[]).forEach(function(n){if(s.indexOf(n)<0)s.push(n)})});return s}
+function allNames(){var s=[];D.albums.forEach(function(a){var n=a.birth&&a.name.replace(/寶寶$/,'').trim();if(n&&s.indexOf(n)<0)s.push(n)});WHO.forEach(function(n){if(s.indexOf(n)<0)s.push(n)});(D.names||[]).forEach(function(n){if(s.indexOf(n)<0)s.push(n)});D.photos.forEach(function(p){(p.people||[]).forEach(function(n){if(s.indexOf(n)<0)s.push(n)})});return s}
 function showPeople(p){$('vppl').innerHTML=(p.people&&p.people.length)?'👥 '+p.people.map(function(n){return'<b>'+esc(n)+'</b>'}).join(''):''}
 function savePeople(p,names,scanned){p.people=names;if(scanned)p.scanned=true;return api('setPeople',p.id,names,!!scanned)}
 function peopleForm(p,preset,after){var sel=(preset||p.people||[]).slice(),names=allNames();sel.forEach(function(n){if(names.indexOf(n)<0)names.push(n)});
@@ -585,7 +585,10 @@ function dec(s){var t=atob(s),b=new Uint8Array(t.length);for(var i=0;i<t.length;
 function loadKnown(force){if(KNOWN&&!force)return Promise.resolve(KNOWN);return api('getFaces').then(function(rows){var by={};rows.forEach(function(r){try{(by[r.n]=by[r.n]||[]).push(dec(r.d))}catch(e){}});KNOWN=Object.keys(by).map(function(n){return new faceapi.LabeledFaceDescriptors(n,by[n])});return KNOWN})}
 function guess(desc,limit){var best=null,bd=9;(KNOWN||[]).forEach(function(L){L.descriptors.forEach(function(d){var x=faceapi.euclideanDistance(desc,d);if(x<bd){bd=x;best=L.label}})});return bd<(limit||0.5)?{n:best,d:bd}:null}
 function photoImg(p){return api('getImage',p.id).then(function(r){return new Promise(function(ok,no){var im=new Image();im.onload=function(){ok(im)};im.onerror=no;im.src='data:'+r.mime+';base64,'+r.b64})})}
-function detect(im){return faceapi.detectAllFaces(im,new faceapi.SsdMobilenetv1Options({minConfidence:0.5})).withFaceLandmarks().withFaceDescriptors()}
+function detect(im){return faceapi.detectAllFaces(im,new faceapi.SsdMobilenetv1Options({minConfidence:0.55})).withFaceLandmarks().withFaceDescriptors().then(function(fs){
+  fs.sort(function(a,b){return b.detection.score-a.detection.score});var keep=[];
+  function iou(a,b){var x=Math.max(a.x,b.x),y=Math.max(a.y,b.y),w=Math.min(a.x+a.width,b.x+b.width)-x,h=Math.min(a.y+a.height,b.y+b.height)-y;if(w<=0||h<=0)return 0;var i=w*h;return i/Math.min(a.width*a.height,b.width*b.height)}
+  fs.forEach(function(f){if(keep.every(function(k){return iou(k.detection.box,f.detection.box)<0.4&&faceapi.euclideanDistance(k.descriptor,f.descriptor)>0.25}))keep.push(f)});return keep})}
 function crop(im,box){var c=document.createElement('canvas'),m=box.width*0.25,x=Math.max(0,box.x-m),y=Math.max(0,box.y-m),w=Math.min(im.width-x,box.width+2*m),h=Math.min(im.height-y,box.height+2*m);c.width=160;c.height=Math.round(160*h/w);c.getContext('2d').drawImage(im,x,y,w,h,0,0,c.width,c.height);return c}
 $('vface').onclick=function(){var p=list[cur];if(!p)return;
   sheet('<h2>🔍 認人臉</h2><p class="msg" id="fMsg">準備中…第一次要下載辨識程式，大約 10～30 秒</p>');
