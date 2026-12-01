@@ -111,6 +111,9 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
 .nav .btn{width:100%;padding:8px 4px}
 .extra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
 .extra .btn{min-height:52px;font-size:.9rem;padding:6px 4px}
+.ppl b{display:inline-block;background:#ffe3d6;border-radius:999px;padding:2px 12px;margin:2px 4px 2px 0;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}.chips button{font:700 1.05rem "Noto Sans TC",sans-serif;min-height:50px;padding:6px 16px;border-radius:999px;border:2px solid var(--line);background:var(--paper);color:var(--ink)}.chips button[aria-pressed=true]{background:var(--coral);border-color:var(--coral);color:#fff}
+.faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-bottom:8px}.face canvas{width:100%;border-radius:12px;display:block}.face select{margin:6px 0 2px;min-height:50px}.face small{color:var(--soft)}
 /* 對話框 */
 .sheet{position:fixed;inset:0;z-index:30;background:rgba(25,16,14,.6);display:none;align-items:center;justify-content:center;padding:16px}
 .sheet.on{display:flex}
@@ -215,7 +218,7 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
     <div class="tools"><button class="btn" data-big>字放大</button><button class="btn" data-reload>重新整理</button><button class="btn" id="logoutBtn"><span data-me>登出</span></button></div>
     <div class="install" id="installBox" hidden></div>
   </header>
-  <main><button class="big-btn cal-go" id="calBtn">📅 家族行事曆・生日提醒</button><div class="srch"><input id="q" type="search" placeholder="🔍 搜尋相簿、照片、日期" enterkeyhint="search"><button id="qx" hidden>清除</button></div><div class="sres" id="sres" hidden></div><div class="albums" id="albums"><p class="empty">相簿載入中，請稍等…</p></div></main>
+  <main><button class="big-btn cal-go" id="calBtn">📅 家族行事曆・生日提醒</button><div class="srch"><input id="q" type="search" placeholder="🔍 搜尋人名、相簿、日期" enterkeyhint="search"><button id="qx" hidden>清除</button></div><div class="sres" id="sres" hidden></div><div class="albums" id="albums"><p class="empty">相簿載入中，請稍等…</p></div></main>
 </section>
 
 <!-- 單本相簿 -->
@@ -232,6 +235,7 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
       <button class="btn" data-big>字放大</button>
       <button class="btn" id="infoBtn">相簿名字、生日</button>
       <a class="btn" id="allBtn" target="_blank" rel="noopener">整本下載</a>
+      <button class="btn" id="scanBtn">🔍 整本自動認人</button>
     </div>
   </header>
   <nav class="jump" id="jump" aria-label="跳到月份" hidden></nav>
@@ -267,6 +271,7 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
   <div class="view-info">
     <p class="when" id="vwhen"></p>
     <p id="vcap"></p>
+    <p class="ppl" id="vppl"></p>
     <div class="nav">
       <button class="btn" id="vprev">上一張</button>
       <button class="btn main" id="vclose">回相簿</button>
@@ -276,6 +281,8 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
       <a class="btn" id="vdown" target="_blank" rel="noopener">下載</a>
       <button class="btn" id="vedit">修改</button>
       <button class="btn" id="vdel">刪除</button>
+      <button class="btn" id="vppl2">👥 標人名</button>
+      <button class="btn" id="vface">🔍 認人臉</button>
     </div>
   </div>
 </div>
@@ -393,7 +400,7 @@ function doSearch(){var q=($('q').value||'').trim().toLowerCase();$('qx').hidden
   function hay(t){var d=t||'',y=d.slice(0,4),m=+d.slice(5,7),dd=+d.slice(8,10);return d?[d,d.replace(/-/g,'/'),y+'/'+m+'/'+dd,m+'/'+dd,y+'年'+m+'月',m+'月'+dd,m+'月'].join(' '):''}
   function hit(txt){txt=txt.toLowerCase();return keys.every(function(k){return txt.indexOf(k)>=0})}
   var als=D.albums.filter(function(a){return hit(a.name+' '+hay(a.birth))});
-  var ps=D.photos.filter(function(p){return hit((p.caption||'')+' '+(p.by||'')+' '+(names[p.album]||'')+' '+hay(p.taken))}).sort(function(a,b){return(b.taken||'').localeCompare(a.taken||'')||b.at-a.at});
+  var ps=D.photos.filter(function(p){return hit((p.caption||'')+' '+(p.by||'')+' '+(names[p.album]||'')+' '+(p.people||[]).join(' ')+' '+hay(p.taken))}).sort(function(a,b){return(b.taken||'').localeCompare(a.taken||'')||b.at-a.at});
   var html='';
   if(als.length)html+='<h2>相簿（'+als.length+'）</h2><div class="albums">'+als.map(function(a){return'<button class="al" data-a="'+esc(a.id)+'"><div class="t"><b>'+esc(a.name)+'</b></div></button>'}).join('')+'</div>';
   if(ps.length)html+='<h2>照片和影片（'+ps.length+(ps.length>60?'，先列 60 個':'')+'）</h2><div class="grid">'+ps.slice(0,60).map(function(p){return'<button class="ph" data-sp="'+esc(p.id)+'" data-sa="'+esc(p.album)+'"><img loading="lazy" alt="" src="'+pthumb(p,600)+'" onerror="this.style.opacity=.3">'+(p.kind==='video'?'<b class="vb">▶ 影片</b>':'')+'<span>'+esc(p.caption||pretty(p.taken))+'</span></button>'}).join('')+'</div>';
@@ -464,6 +471,7 @@ function show(i){var p=list[i];if(!p){closeV();return}cur=i;
   }
   $('vwhen').textContent=pretty(p.taken)+(A&&A.birth?'・'+label(months(A.birth,p.taken)):'');
   $('vcap').textContent=(p.caption||'')+(p.by?'（'+p.by+' 放的）':'');
+  showPeople(p);$('vface').hidden=p.kind==='video';
   $('vprev').disabled=i===0;$('vnext').disabled=i===list.length-1;
   $('viewer').classList.add('on');document.body.style.overflow='hidden'}
 function closeV(){$('viewer').classList.remove('on');$('vbox').innerHTML='';document.body.style.overflow='';cur=-1}
@@ -551,6 +559,65 @@ $('vedit').onclick=function(){var p=list[cur];if(!p)return;
   $('sNo').onclick=closeSheet;$('sYes').onclick=function(){var c=$('sCap').value,d=$('sDate').value,al=$('sAl').value;$('sYes').disabled=true;
     api('updatePhoto',p.id,c,d,al).then(function(){p.caption=c.trim();p.taken=d||p.taken;closeSheet();if(al!==p.album){p.album=al;closeV();renderAlbum();load()}else{renderAlbum();show(list.indexOf(p))}},function(e){if(e.code!=='auth')done('沒有存成功，請再試一次')})}};
 $('vdel').onclick=function(){var p=list[cur];if(!p)return;ask('確定要刪除這個'+(p.kind==='video'?'影片':'照片')+'嗎？','刪除',function(){closeV();api('deletePhoto',p.id,me()).then(load,function(e){if(e.code!=='auth')done('刪除失敗')})})};
+
+/* ---------- 誰在照片裡 ---------- */
+function allNames(){var s=[];(D.names||[]).forEach(function(n){if(s.indexOf(n)<0)s.push(n)});D.photos.forEach(function(p){(p.people||[]).forEach(function(n){if(s.indexOf(n)<0)s.push(n)})});return s}
+function showPeople(p){$('vppl').innerHTML=(p.people&&p.people.length)?'👥 '+p.people.map(function(n){return'<b>'+esc(n)+'</b>'}).join(''):''}
+function savePeople(p,names,scanned){p.people=names;if(scanned)p.scanned=true;return api('setPeople',p.id,names,!!scanned)}
+function peopleForm(p,preset,after){var sel=(preset||p.people||[]).slice(),names=allNames();sel.forEach(function(n){if(names.indexOf(n)<0)names.push(n)});
+  function chips(){return names.map(function(n){return'<button data-n="'+esc(n)+'" aria-pressed="'+(sel.indexOf(n)>=0)+'">'+esc(n)+'</button>'}).join('')}
+  sheet('<h2>誰在照片裡？</h2><p class="hint">點名字選起來（可以選很多個）</p><div class="chips" id="sCh">'+chips()+'</div><label for="sNew">名單裡沒有？打新名字</label><div class="row2" style="grid-template-columns:1fr auto;margin:0"><input id="sNew" maxlength="20" placeholder="例如：阿嬤"><button class="btn" id="sAdd">加入</button></div><div class="row2"><button class="btn" id="sNo">取消</button><button class="btn main" id="sYes">存起來</button></div>');
+  $('sCh').onclick=function(e){var b=e.target.closest('[data-n]');if(!b)return;var n=b.dataset.n,k=sel.indexOf(n);if(k>=0)sel.splice(k,1);else sel.push(n);b.setAttribute('aria-pressed',k<0)};
+  $('sAdd').onclick=function(){var n=$('sNew').value.trim().replace(/[、,，]/g,'');if(!n)return;if(names.indexOf(n)<0)names.push(n);if(sel.indexOf(n)<0)sel.push(n);$('sNew').value='';$('sCh').innerHTML=chips()};
+  $('sNo').onclick=closeSheet;
+  $('sYes').onclick=function(){var n=$('sNew').value.trim();if(n&&sel.indexOf(n)<0)sel.push(n);$('sYes').disabled=true;
+    savePeople(p,sel).then(function(){closeSheet();showPeople(p);if(after)after()},function(e){if(e.code!=='auth')done('沒有存成功，請再試一次')})}}
+$('vppl2').onclick=function(){var p=list[cur];if(p)peopleForm(p)};
+
+/* ---------- 人臉辨識（在手機或電腦上跑，照片不會送到別的公司） ---------- */
+var FA=null,KNOWN=null;
+function loadFaceApi(){if(FA)return FA;
+  FA=new Promise(function(ok,no){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1/dist/face-api.js';s.onload=ok;s.onerror=function(){FA=null;no(new Error('load'))};document.head.appendChild(s)})
+    .then(function(){var u='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1/model/';return Promise.all([faceapi.nets.ssdMobilenetv1.loadFromUri(u),faceapi.nets.faceLandmark68Net.loadFromUri(u),faceapi.nets.faceRecognitionNet.loadFromUri(u)])});
+  FA.catch(function(){FA=null});return FA}
+function enc(d){var b=new Uint8Array(new Float32Array(d).buffer),s='';for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s)}
+function dec(s){var t=atob(s),b=new Uint8Array(t.length);for(var i=0;i<t.length;i++)b[i]=t.charCodeAt(i);return new Float32Array(b.buffer)}
+function loadKnown(force){if(KNOWN&&!force)return Promise.resolve(KNOWN);return api('getFaces').then(function(rows){var by={};rows.forEach(function(r){try{(by[r.n]=by[r.n]||[]).push(dec(r.d))}catch(e){}});KNOWN=Object.keys(by).map(function(n){return new faceapi.LabeledFaceDescriptors(n,by[n])});return KNOWN})}
+function guess(desc,limit){var best=null,bd=9;(KNOWN||[]).forEach(function(L){L.descriptors.forEach(function(d){var x=faceapi.euclideanDistance(desc,d);if(x<bd){bd=x;best=L.label}})});return bd<(limit||0.5)?{n:best,d:bd}:null}
+function photoImg(p){return api('getImage',p.id).then(function(r){return new Promise(function(ok,no){var im=new Image();im.onload=function(){ok(im)};im.onerror=no;im.src='data:'+r.mime+';base64,'+r.b64})})}
+function detect(im){return faceapi.detectAllFaces(im,new faceapi.SsdMobilenetv1Options({minConfidence:0.5})).withFaceLandmarks().withFaceDescriptors()}
+function crop(im,box){var c=document.createElement('canvas'),m=box.width*0.25,x=Math.max(0,box.x-m),y=Math.max(0,box.y-m),w=Math.min(im.width-x,box.width+2*m),h=Math.min(im.height-y,box.height+2*m);c.width=160;c.height=Math.round(160*h/w);c.getContext('2d').drawImage(im,x,y,w,h,0,0,c.width,c.height);return c}
+$('vface').onclick=function(){var p=list[cur];if(!p)return;
+  sheet('<h2>🔍 認人臉</h2><p class="msg" id="fMsg">準備中…第一次要下載辨識程式，大約 10～30 秒</p>');
+  var im;
+  loadFaceApi().then(function(){$('fMsg').textContent='讀照片中…';return Promise.all([photoImg(p),loadKnown()])})
+  .then(function(r){im=r[0];$('fMsg').textContent='找臉中…';return detect(im)})
+  .then(function(fs){
+    if(!fs.length){sheet('<h2>🔍 認人臉</h2><p class="msg">這張照片找不到清楚的臉 🙈<br>可以按「誰在照片裡」自己選名字。</p><button class="big-btn" id="sOk">好</button>');$('sOk').onclick=closeSheet;return}
+    var names=allNames(),opts=function(v){return'<option value="">（不認識／跳過）</option>'+names.map(function(n){return'<option'+(n===v?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'<option value="__new">＋ 新名字…</option>'};
+    var html='<h2>找到 '+fs.length+' 張臉</h2><p class="hint">幫每張臉選是誰，小幫手會越認越準</p><div class="faces">';
+    fs.forEach(function(f,i){var g=guess(f.descriptor);html+='<div class="face"><div id="fc'+i+'"></div><select data-f="'+i+'">'+opts(g?g.n:'')+'</select>'+(g?'<small>猜是 '+esc(g.n)+'</small>':'')+'</div>'});
+    sheet(html+'</div><div class="row2"><button class="btn" id="sNo">取消</button><button class="btn main" id="sYes">存起來</button></div>');
+    fs.forEach(function(f,i){$('fc'+i).appendChild(crop(im,f.detection.box))});
+    $('card').querySelectorAll('select').forEach(function(s){s.onchange=function(){if(s.value!=='__new')return;var n=(prompt('這個人是誰？')||'').trim().replace(/[、,，]/g,'').slice(0,20);if(!n){s.value='';return}if(names.indexOf(n)<0)names.push(n);var o=document.createElement('option');o.textContent=n;o.selected=true;s.insertBefore(o,s.lastChild)}});
+    $('sNo').onclick=closeSheet;
+    $('sYes').onclick=function(){var faces=[],sel=(p.people||[]).slice();
+      $('card').querySelectorAll('select').forEach(function(s){var n=s.value;if(!n||n==='__new')return;faces.push({n:n,d:enc(fs[+s.dataset.f].descriptor)});if(sel.indexOf(n)<0)sel.push(n)});
+      $('sYes').disabled=true;
+      Promise.all([faces.length?api('saveFaces',p.id,faces):null,savePeople(p,sel,true)]).then(function(){KNOWN=null;closeSheet();showPeople(p)},function(e){if(e.code!=='auth')done('沒有存成功，請再試一次')})}})
+  .catch(function(e){if(e&&e.code==='auth')return;done(e&&e.message==='load'?'辨識程式下載失敗，請確認網路後再試':'認人臉失敗：'+(e&&e.message||e))})};
+
+/* 整本自動認：只自動標「很像」的臉，不確定的不亂標 */
+$('scanBtn').onclick=function(){if(!A)return;var todo=D.photos.filter(function(p){return p.album===A.id&&p.kind!=='video'&&!p.scanned});
+  if(!todo.length){done('這本相簿的照片都認過了 👍');return}
+  var stop=false,n=0,tagged=0;
+  sheet('<h2>🔍 整本自動認人</h2><p class="msg" id="fMsg">準備中…</p><button class="big-btn" id="sStop">停止</button>');$('sStop').onclick=function(){stop=true};
+  loadFaceApi().then(function(){return loadKnown(true)}).then(function(K){
+    if(!K.length){done('還沒有認識任何人喔。\n先打開幾張照片，按「認人臉」幫小幫手認識家人，再來整本自動認。');return}
+    function next(){if(stop||n>=todo.length){done('認完了！看了 '+n+' 張，自動標了 '+tagged+' 張。\n標錯的話，打開照片按「誰在照片裡」就能改。');renderAlbum();return}
+      var p=todo[n++];$('fMsg').textContent='第 '+n+' / '+todo.length+' 張…（已標 '+tagged+' 張）';
+      photoImg(p).then(detect).then(function(fs){var sel=(p.people||[]).slice(),add=0;fs.forEach(function(f){var g=guess(f.descriptor,0.45);if(g&&sel.indexOf(g.n)<0){sel.push(g.n);add++}});if(add)tagged++;return savePeople(p,sel,true)}).then(next,function(e){if(e&&e.code==='auth')return;next()})}
+    next()}).catch(function(e){if(e&&e.code==='auth')return;done('辨識程式下載失敗，請確認網路後再試')})};
 
 /* ---------- 留言 ---------- */
 $('wsend').onclick=function(){var t=$('wtext').value.trim();if(!t){done('請先在框框裡寫字');return}if(!A)return;
