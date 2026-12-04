@@ -64,6 +64,7 @@ main{padding:10px 14px 30px;max-width:1000px;margin:0 auto}
 .install .row .btn{flex:1;min-height:52px;font-size:.95rem}
 .share-ico{display:inline-block;vertical-align:-4px;width:22px;height:22px}
 /* 相簿清單 */
+.mh{grid-column:1/-1;margin:14px 0 -4px;font-size:1.25em;color:var(--coral)}
 .albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:18px;margin-top:10px}
 .al{display:block;width:100%;padding:0;border:0;background:var(--paper);border-radius:20px;overflow:hidden;box-shadow:0 6px 18px rgba(80,40,30,.14);cursor:pointer;text-align:start;color:inherit;font:inherit}
 .al .cv{aspect-ratio:4/3;background:var(--sky);display:grid;place-items:center;overflow:hidden}
@@ -394,12 +395,18 @@ function iosHelp(){sheet('<h2>放到 iPhone 桌面</h2><ol><li>按 Safari 下面
 function renderHome(){
   $('hTitle').textContent=D.title;document.title=D.title;showMe();renderInstall();
   if(!loaded){$('albums').innerHTML='<p class="empty">相簿載入中，請稍等…</p>';return}
-  var last={};D.photos.forEach(function(p){if(!last[p.album]||p.at>last[p.album])last[p.album]=p.at});
-  var html=D.albums.slice().sort(function(a,b){return Math.max(b.at||0,last[b.id]||0)-Math.max(a.at||0,last[a.id]||0)}).map(function(a){
+  var last={};D.photos.forEach(function(p){var t=p.taken||'';if(t&&(!last[p.album]||t>last[p.album]))last[p.album]=t});
+  var akey=function(a){return last[a.id]||(a.at?day(a.at):'')};
+  var ym='',sorted=D.albums.slice().sort(function(a,b){return(b.birth?1:0)-(a.birth?1:0)||akey(b).localeCompare(akey(a))||(b.at||0)-(a.at||0)});
+  var html=sorted.map(function(a){
+    var k=a.birth?'寶寶':akey(a).slice(0,7),head='';
+    if(k!==ym){ym=k;head='<h3 class="mh">'+(a.birth?'👶 寶寶相簿':esc(k.replace(/^(\d{4})-(\d{2})$/,function(_,y,m){return y+' 年 '+(+m)+' 月'})))+'</h3>'}
+    return head+albumCard(a)}).join('');
+  function albumCard(a){
     var ps=D.photos.filter(function(p){return p.album===a.id&&p.kind!=='video'}).sort(function(x,y){return(y.taken||'').localeCompare(x.taken||'')||y.at-x.at});
     var n=D.photos.filter(function(p){return p.album===a.id}).length;
     var age=a.birth?label(months(a.birth,new Date())):'';
-    return'<button class="al" data-a="'+esc(a.id)+'"><div class="cv">'+(ps[0]?'<img loading="lazy" alt="" src="'+pthumb(ps[0],800)+'">':BOOK)+'</div><div class="t"><b>'+esc(a.name)+'</b><span>'+n+' 個照片和影片'+(age?'・'+esc(age):'')+'</span></div></button>'}).join('');
+    return'<button class="al" data-a="'+esc(a.id)+'"><div class="cv">'+(ps[0]?'<img loading="lazy" alt="" src="'+pthumb(ps[0],800)+'">':BOOK)+'</div><div class="t"><b>'+esc(a.name)+'</b><span>'+n+' 個照片和影片'+(age?'・'+esc(age):'')+'</span></div></button>'}
   $('albums').innerHTML='<button class="al add-al" id="newAl">＋ 新增一本相簿</button>'+html;
   var cnt={},cov={};D.photos.forEach(function(p){(p.people||[]).forEach(function(n){cnt[n]=(cnt[n]||0)+1;if(p.kind!=='video'&&(!cov[n]||(p.taken||'')>(cov[n].taken||'')))cov[n]=p})});
   var ns=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]});
