@@ -117,6 +117,10 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
 .nav .btn{width:100%;padding:8px 4px}
 .extra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
 .extra .btn{min-height:52px;font-size:.9rem;padding:6px 4px}
+.cmts{margin:0 0 10px}.lrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.likeb{min-height:46px;padding:6px 16px;font-size:1rem}.likeb[aria-pressed=true]{background:#ffe3d6;border-color:var(--coral)}.lrow small{color:var(--soft);font-size:.85rem}
+.clist{max-height:26vh;overflow-y:auto;margin:8px 0}.cm{background:var(--sky);border-radius:14px;padding:8px 12px;margin:6px 0;font-size:1rem;overflow-wrap:anywhere}.cm b{margin-right:8px}.cm small{display:block;color:var(--soft);font-size:.75rem}.cm button{font:inherit;background:none;border:0;color:var(--coral);text-decoration:underline;cursor:pointer}
+.crow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}.crow input{font:1rem "Noto Sans TC",sans-serif;padding:10px 12px;border-radius:14px;border:2px solid var(--line);min-height:48px;background:var(--paper);color:var(--ink)}.crow .btn{min-height:48px;padding:6px 18px}
+.ph .cb{position:absolute;right:8px;top:8px;background:rgba(255,255,255,.92);color:var(--ink);font-size:.75rem;padding:2px 8px;border-radius:99px}
 .ppl b{display:inline-block;background:#ffe3d6;border-radius:999px;padding:2px 12px;margin:2px 4px 2px 0;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}.chips button{font:700 1.05rem "Noto Sans TC",sans-serif;min-height:50px;padding:6px 16px;border-radius:999px;border:2px solid var(--line);background:var(--paper);color:var(--ink)}.chips button[aria-pressed=true]{background:var(--coral);border-color:var(--coral);color:#fff}
 .faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-bottom:8px}.face canvas{width:100%;border-radius:12px;display:block}.face select{margin:6px 0 2px;min-height:50px}.face small{color:var(--soft)}
@@ -278,6 +282,7 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
     <p class="when" id="vwhen"></p>
     <p id="vcap"></p>
     <p class="ppl" id="vppl"></p>
+    <div class="cmts" id="vcmt"></div>
     <div class="nav">
       <button class="btn" id="vprev">上一張</button>
       <button class="btn main" id="vclose">回相簿</button>
@@ -458,7 +463,8 @@ function renderAlbum(){if(!A)return;
       var lastD=null;
       g.items.forEach(function(i){var p=list[i];
         if(P&&p.taken&&p.taken!==lastD){lastD=p.taken;var dn=g.items.filter(function(j){return list[j].taken===p.taken}).length,dd=new Date(p.taken+'T00:00:00');html+='</div><h3 class="dayh">'+(dd.getMonth()+1)+'/'+dd.getDate()+'（'+'日一二三四五六'.charAt(dd.getDay())+'）・'+dn+' 個</h3><div class="grid">'}
-        html+='<button class="ph" data-i="'+i+'"><img loading="lazy" alt="'+esc(p.caption||'照片')+'" src="'+pthumb(p,600)+'" onerror="this.style.opacity=.3">'+(p.kind==='video'?'<b class="vb">▶ 影片</b>':'')+'<span>'+esc(p.caption||pretty(p.taken))+'</span></button>'});
+        var pc=(D.comments||[]).filter(function(c){return c.p===p.id}),nc=pc.filter(function(c){return!c.like}).length,nl=pc.length-nc;
+        html+='<button class="ph" data-i="'+i+'">'+(nc||nl?'<b class="cb">'+(nc?'💬 '+nc:'')+(nc&&nl?' ':'')+(nl?'❤️ '+nl:'')+'</b>':'')+'<img loading="lazy" alt="'+esc(p.caption||'照片')+'" src="'+pthumb(p,600)+'" onerror="this.style.opacity=.3">'+(p.kind==='video'?'<b class="vb">▶ 影片</b>':'')+'<span>'+esc(p.caption||pretty(p.taken))+'</span></button>'});
       html+='</div></section>'});
     $('album').innerHTML=html;
     $('jump').innerHTML=groups.map(function(g){return'<button data-ym="'+esc(g.ym)+'">'+esc(g.ym.length===7?g.ym.slice(0,4)+' 年 '+(+g.ym.slice(5))+' 月':g.ym)+'</button>'}).join('');
@@ -488,7 +494,7 @@ function show(i){var p=list[i];if(!p){closeV();return}cur=i;
   }
   $('vwhen').textContent=pretty(p.taken)+(A&&A.birth?'・'+label(months(A.birth,p.taken)):'');
   $('vcap').textContent=(p.caption||'')+(p.by?'（'+p.by+' 放的）':'');
-  showPeople(p);$('vface').hidden=p.kind==='video';
+  showPeople(p);showComments(p);$('vface').hidden=p.kind==='video';
   $('vprev').disabled=i===0;$('vnext').disabled=i===list.length-1;
   $('viewer').classList.add('on');document.body.style.overflow='hidden'}
 function closeV(){$('viewer').classList.remove('on');$('vbox').innerHTML='';document.body.style.overflow='';cur=-1}
@@ -638,6 +644,22 @@ $('scanBtn').onclick=function(){if(!A)return;var todo=D.photos.filter(function(p
       var p=todo[n++];$('fMsg').textContent='第 '+n+' / '+todo.length+' 張…（已標 '+tagged+' 張）';
       photoImg(p).then(detect).then(function(fs){var sel=(p.people||[]).slice(),add=0;fs.forEach(function(f){var g=guess(f.descriptor,0.45);if(g&&sel.indexOf(g.n)<0){sel.push(g.n);add++}});if(add)tagged++;return savePeople(p,sel,true)}).then(next,function(e){if(e&&e.code==='auth')return;next()})}
     next()}).catch(function(e){if(e&&e.code==='auth')return;done('辨識程式下載失敗，請確認網路後再試')})};
+
+/* ---------- 照片留言、按讚 ---------- */
+function showComments(p){var cs=(D.comments||[]).filter(function(c){return c.p===p.id}),likes=cs.filter(function(c){return c.like}),notes=cs.filter(function(c){return!c.like}).sort(function(a,b){return a.at-b.at});
+  var mine=likes.some(function(l){return l.by===me()});
+  var h='<div class="lrow"><button class="btn likeb" id="vlike" aria-pressed="'+mine+'">'+(mine?'❤️':'🤍')+' 讚'+(likes.length?' '+likes.length:'')+'</button>'+(likes.length?'<small>'+esc(likes.map(function(l){return l.by}).join('、'))+'</small>':'')+'</div>';
+  if(notes.length)h+='<div class="clist">'+notes.map(function(c){return'<div class="cm"><b>'+esc(c.by||'家人')+'</b>'+esc(c.text)+'<small>'+esc(new Date(c.at).toLocaleDateString('zh-TW'))+(c.by===me()?' <button data-dc="'+esc(c.id)+'">刪除</button>':'')+'</small></div>'}).join('')+'</div>';
+  h+='<div class="crow"><input id="vcin" maxlength="300" placeholder="💬 寫一句話…" enterkeyhint="send"><button class="btn main" id="vcsend">送出</button></div>';
+  $('vcmt').innerHTML=h}
+function sendComment(){var p=list[cur],t=($('vcin').value||'').trim();if(!p||!t)return;$('vcsend').disabled=true;
+  whoAmI(function(who){api('addComment',p.id,t,who).then(function(r){D.comments=D.comments||[];D.comments.push({id:r.id,p:p.id,text:t,by:r.by||who,at:Date.now()});showComments(p)},function(e){$('vcsend').disabled=false;if(e.code!=='auth')done('沒有送出成功，請再試一次')})})}
+$('vcmt').addEventListener('click',function(e){var p=list[cur];if(!p)return;var b;
+  if(e.target.closest('#vlike')){e.target.closest('#vlike').disabled=true;whoAmI(function(who){api('toggleLike',p.id,who).then(function(r){D.comments=D.comments||[];var me2=r||who||me();
+    if(r)D.comments.push({id:'l'+Date.now(),p:p.id,by:me2,like:true,at:Date.now()});else D.comments=D.comments.filter(function(c){return!(c.p===p.id&&c.like&&c.by===(who||me()))});showComments(p)},function(){showComments(p)})});return}
+  if(e.target.closest('#vcsend')){sendComment();return}
+  if((b=e.target.closest('[data-dc]'))){var id=b.dataset.dc;ask('要刪除這則留言嗎？','刪除',function(){api('deleteComment',id).then(function(){D.comments=D.comments.filter(function(c){return c.id!==id});showComments(p)},function(){done('沒有刪除成功，請再試一次')})})}});
+$('vcmt').addEventListener('keydown',function(e){if(e.target.id==='vcin'&&e.key==='Enter'&&!e.isComposing){e.preventDefault();sendComment()}});
 
 /* ---------- 留言 ---------- */
 $('wsend').onclick=function(){var t=$('wtext').value.trim();if(!t){done('請先在框框裡寫字');return}if(!A)return;
