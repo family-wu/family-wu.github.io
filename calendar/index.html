@@ -14,10 +14,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: quiet, personal, a desk tool used many times a day.
-   IDEA: the frosted month board — one month at a glance, numbered notes in each square.
-   PICTURE: the month grid itself fills the screen; today framed in warm yellow.
-   COLOUR and TYPE: graphite glass by night, paper white by day; marigold for dates; five ink colours for notes. Noto Sans TC.
-   LAYOUT: slim top bar, week-number column, seven equal columns; a side sheet opens to edit one day. */
+   IDEA: the frosted month board plus a notebook beside it — one month at a glance, numbered notes in each square.
+   PICTURE: the month grid fills the screen; today framed in warm yellow; the notebook opens as list + page.
+   COLOUR and TYPE: graphite by night, paper white by day; marigold for dates; five ink colours; each calendar (Annie, GaGa) has its own dot colour. Noto Sans TC.
+   LAYOUT: slim top bar (view tabs, calendar chips, search, nav), week-number column, seven columns; side sheet edits one day. */
 :root{color-scheme:light dark;
 --bg:light-dark(#f4f2ec,#2b2b2d);--panel:light-dark(#ffffff,#353537);--line:light-dark(#e2ddd0,#454547);
 --ink:light-dark(#2a2926,#ececea);--mute:light-dark(#8a857a,#9a9a98);--gold:light-dark(#b07d00,#f2c94c);
@@ -27,64 +27,57 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
-button,input{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.c-w{color:var(--w)}.c-r{color:var(--r)}.c-g{color:var(--g)}.c-b{color:var(--b)}.c-o{color:var(--o)}
+.cdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:4px;vertical-align:1px;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px max(2vw,12px);border-bottom:1px solid var(--line)}
-.top h1{margin:0;font-size:17px;font-weight:700;color:var(--gold);flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top h1 small{font-size:14px;font-weight:500;color:var(--mute);margin-inline-start:8px}
+.top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px max(2vw,12px);border-bottom:1px solid var(--line)}
+.top h1{margin:0;font-size:16px;font-weight:700;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.top h1 small{font-size:13px;font-weight:500;color:var(--mute);margin-inline-start:6px}
+.grow{flex:1 1 20px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;padding:0 14px;min-height:38px;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--gold);color:#1d1b16}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.chip[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);font-weight:700}
+.chip.ghost{border-style:dashed;color:var(--mute)}
 .btn{min-height:38px;min-width:38px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
-.btn:hover{border-color:var(--gold)}
+.btn:hover,.chip:hover{border-color:var(--gold)}
 .btn.icon{padding:0;font-size:17px}
+.btn.pri{background:var(--gold);color:#1d1b16;border-color:var(--gold);font-weight:700}
 .search{height:38px;width:150px;border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:0 10px;font-size:16px}
 .status{font-size:13px;color:var(--mute);white-space:nowrap}
-
+.nav{display:flex;gap:6px}
+@media(max-width:700px){.search{width:120px}.top h1 small{display:none}.status{order:9;width:100%}}
 </style>
 <header class="top">
   <h1 id="title">日曆清單</h1>
-  <input id="q" class="search" type="search" placeholder="搜尋…" aria-label="搜尋事項">
-  <button class="btn icon" id="prev" aria-label="上個月">‹</button>
-  <button class="btn" id="todayBtn">今天</button>
-  <button class="btn icon" id="next" aria-label="下個月">›</button>
+  <div class="seg" role="group" aria-label="切換畫面">
+    <button id="vCal" aria-pressed="true">月曆</button><button id="vNotes" aria-pressed="false">記事本</button>
+  </div>
+  <div class="chips" id="chips" role="group" aria-label="行事曆分類"></div>
+  <span class="grow"></span>
+  <input id="q" class="search" type="search" placeholder="搜尋…" aria-label="搜尋事項和記事">
+  <div class="nav" id="nav">
+    <button class="btn icon" id="prev" aria-label="上個月">‹</button>
+    <button class="btn" id="todayBtn">今天</button>
+    <button class="btn icon" id="next" aria-label="下個月">›</button>
+  </div>
   <button class="btn" id="pcloudBtn" style="display:none">連接 pCloud</button>
   <button class="btn" id="lock" title="鎖定（下次要重新輸入密碼）">鎖定</button>
   <span class="status" id="status">載入中…</span>
 </header>
 
 <style>
-.wrap{padding:0 max(1vw,6px) 12px;height:calc(100% - 60px);display:flex;flex-direction:column}
-.month{font-size:15px;color:var(--gold);font-weight:700;text-align:center;padding:8px 0 2px}
-.grid{flex:1;display:grid;grid-template-columns:32px repeat(7,minmax(0,1fr));grid-auto-rows:auto;min-height:560px}
-.dow{color:var(--gold);text-align:center;font-weight:500;font-size:14px;padding:4px 0 6px}
-.wk{color:var(--gold);opacity:.7;font-size:13px;display:flex;align-items:center;justify-content:center}
-.day{border-top:1px solid var(--line);padding:5px 6px 8px;min-height:104px;cursor:pointer;border-radius:4px;position:relative}
-.day:hover{background:color-mix(in srgb,var(--gold) 7%,transparent)}
-.day.out{opacity:.35}
-.day.today{outline:2px solid var(--today);outline-offset:-2px;border-radius:6px}
-.dn{display:flex;gap:6px;align-items:baseline;font-size:14px;color:var(--gold)}
-.dn b{font-weight:700}
-.dn span{font-size:13px}
-.dn .term{color:var(--term)}.dn .fest{color:var(--fest)}
-.day ol{margin:3px 0 0;padding:0;list-style:none;font-size:13.5px;line-height:1.4}
-.day li{overflow-wrap:anywhere}
-.day li.done{text-decoration:line-through;opacity:.5}
-.day li.dim{opacity:.18}
-.c-w{color:var(--w)}.c-r{color:var(--r)}.c-g{color:var(--g)}.c-b{color:var(--b)}.c-o{color:var(--o)}
-.hint{font-size:13px;color:var(--mute);text-align:center;padding-top:6px}
-@media(max-width:700px){
-  .grid{grid-template-columns:repeat(7,minmax(0,1fr))}.wk{display:none}
-  .day{min-height:74px;padding:3px}.day ol{font-size:12px}.dn span{display:none}
-  .search{width:110px}.top h1 small{display:none}}
-</style>
-
-<style>
-.gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+.gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;z-index:30}
 .gate.off{display:none}
 .gbox{width:min(380px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px 22px;box-shadow:0 20px 50px rgb(0 0 0 / .18)}
 .gbox h2{margin:0 0 4px;color:var(--gold);font-size:22px}
@@ -92,7 +85,7 @@ button{cursor:pointer}
 .gbox input[type=password]{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px;margin-bottom:10px}
 .gbox label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin:4px 0 14px}
 .gbox .go{width:100%;height:46px;border:0;border-radius:10px;background:var(--gold);color:#1d1b16;font-weight:700;font-size:16px}
-.gerr{color:var(--r);font-size:14px;min-height:20px;margin-top:10px}
+.gerr{color:var(--r);font-size:14px;min-height:20px;margin-top:10px;overflow-wrap:anywhere}
 </style>
 <div class="gate" id="gate"><form class="gbox" id="gform">
   <h2>Annie 的日曆清單</h2><p id="gmsg">連線中…</p>
@@ -102,57 +95,154 @@ button{cursor:pointer}
   <button class="go" id="gobtn" type="submit">打開</button>
   <div class="gerr" id="gerr" role="alert"></div>
 </form></div>
-<main class="wrap">
+
+<style>
+.wrap{padding:0 max(1vw,6px) 12px;min-height:calc(100% - 60px);display:flex;flex-direction:column}
+.month{font-size:15px;color:var(--gold);font-weight:700;text-align:center;padding:8px 0 2px}
+.grid{flex:1;display:grid;grid-template-columns:32px repeat(7,minmax(0,1fr));min-height:560px}
+.dow{color:var(--gold);text-align:center;font-weight:500;font-size:14px;padding:4px 0 6px}
+.wk{color:var(--gold);opacity:.7;font-size:13px;display:flex;align-items:center;justify-content:center}
+.day{border-top:1px solid var(--line);padding:5px 6px 8px;min-height:104px;cursor:pointer;border-radius:4px}
+.day:hover{background:color-mix(in srgb,var(--gold) 7%,transparent)}
+.day.out{opacity:.35}
+.day.today{outline:2px solid var(--today);outline-offset:-2px;border-radius:6px}
+.dn{display:flex;gap:6px;align-items:baseline;font-size:14px;color:var(--gold);flex-wrap:wrap}
+.dn b{font-weight:700}.dn span{font-size:13px}
+.dn .term{color:var(--term)}.dn .fest{color:var(--fest)}
+.dn .nb{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-inline-start:auto}
+.day ol{margin:3px 0 0;padding:0;list-style:none;font-size:13.5px;line-height:1.4}
+.day li{overflow-wrap:anywhere}
+.day li.done{text-decoration:line-through;opacity:.5}
+.day li.dim{opacity:.18}
+.hint{font-size:13px;color:var(--mute);text-align:center;padding-top:6px}
+@media(max-width:700px){.grid{grid-template-columns:repeat(7,minmax(0,1fr))}.wk{display:none}
+  .day{min-height:74px;padding:3px}.day ol{font-size:12px}.dn span{display:none}}
+</style>
+<main class="wrap" id="calView">
   <div class="month" id="monthName"></div>
   <div class="grid" id="grid" role="grid" aria-label="月曆"></div>
   <div class="hint" id="hint">點任一天就能新增或修改事項 · 鍵盤 ← → 換月</div>
 </main>
 
 <style>
-.veil{position:fixed;inset:0;background:rgb(0 0 0 / .35);display:none}
+.nwrap{display:none;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:0;min-height:calc(100vh - 60px)}
+.nwrap.on{display:grid}
+.nlist{border-right:1px solid var(--line);display:flex;flex-direction:column;max-height:calc(100vh - 60px)}
+.nlist .bar{padding:10px;display:flex;gap:8px;border-bottom:1px solid var(--line)}
+.nlist .bar .btn{flex:1}
+.nl{list-style:none;margin:0;padding:6px;overflow:auto;flex:1}
+.nl li button{width:100%;text-align:left;border:0;background:none;padding:10px;border-radius:10px;display:block}
+.nl li button:hover{background:color-mix(in srgb,var(--gold) 8%,transparent)}
+.nl li button[aria-current=true]{background:color-mix(in srgb,var(--gold) 16%,transparent)}
+.nl .nt{font-weight:700;display:flex;align-items:center;gap:4px}
+.nl .nt .pin{color:var(--gold);font-size:12px;border:1px solid var(--gold);border-radius:5px;padding:0 4px;font-weight:500}
+.nl .ns{color:var(--mute);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nl .nm{color:var(--mute);font-size:12px;margin-top:2px}
+.ned{padding:16px clamp(14px,3vw,36px) 40px;overflow:auto;max-height:calc(100vh - 60px)}
+.ned .empty{color:var(--mute);padding:40px 0;text-align:center}
+.ned .ttl{width:100%;border:0;background:none;font-size:24px;font-weight:700;padding:6px 0;border-bottom:1px solid var(--line)}
+.ned .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.ned select,.ned input[type=date]{height:38px;border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:0 8px;font-size:15px}
+.ned textarea{width:100%;min-height:180px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:12px;font-size:16px;line-height:1.6;resize:vertical}
+.ned h3{font-size:15px;color:var(--gold);margin:22px 0 8px}
+.ck{list-style:none;margin:0;padding:0}
+.ck li{display:flex;align-items:center;gap:8px;padding:2px 0}
+.ck input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold);flex:none}
+.ck input[type=text]{flex:1;height:38px;border:1px solid transparent;border-radius:7px;background:transparent;padding:0 8px;font-size:16px}
+.ck input[type=text]:hover,.ck input[type=text]:focus{border-color:var(--line);background:var(--panel)}
+.ck li.done input[type=text]{text-decoration:line-through;opacity:.55}
+.ckadd{display:flex;gap:8px;margin-top:6px}
+.ckadd input{flex:1;height:40px;border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:0 10px;font-size:16px}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.photos button{aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:var(--panel) center/cover no-repeat;padding:0;color:var(--mute);font-size:13px}
+.photos label{aspect-ratio:1;border:1px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--mute);cursor:pointer;font-size:14px;text-align:center;padding:6px}
+.photos label:hover{border-color:var(--gold);color:var(--ink)}
+.danger{color:var(--r)}
+.back{display:none}
+@media(max-width:700px){.nwrap.on{display:block}.nlist{border:0;max-height:none}.ned{display:none;max-height:none}
+  .nwrap.editing .nlist{display:none}.nwrap.editing .ned{display:block}.back{display:inline-block}}
+</style>
+<section class="nwrap" id="notesView">
+  <div class="nlist">
+    <div class="bar"><button class="btn pri" id="newNote">＋ 新增記事</button></div>
+    <ul class="nl" id="nl"></ul>
+  </div>
+  <div class="ned" id="ned"><p class="empty">選一則記事，或按「新增記事」。</p></div>
+</section>
+
+<style>
+.veil{position:fixed;inset:0;background:rgb(0 0 0 / .35);display:none;z-index:10}
 .veil.on{display:block}
-.sheet{position:fixed;top:0;right:0;height:100%;width:min(440px,100%);background:var(--panel);border-left:1px solid var(--line);
+.sheet{position:fixed;top:0;right:0;height:100%;width:min(460px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:11;
   box-shadow:-12px 0 40px rgb(0 0 0 / .25);display:flex;flex-direction:column;transform:translateX(105%);transition:transform .2s ease}
 .sheet.on{transform:none}
 .sh-h{padding:16px 18px 10px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:10px}
-.sh-h h2{margin:0;font-size:20px;color:var(--gold);flex:1}
+.sh-h h2{margin:0;font-size:20px;color:var(--gold)}
 .sh-h p{margin:2px 0 0;font-size:14px;color:var(--mute)}
 .items{flex:1;overflow:auto;padding:10px 12px;margin:0;list-style:none}
-.it{display:flex;align-items:center;gap:6px;padding:4px 0}
+.it{display:flex;align-items:center;gap:5px;padding:4px 0;flex-wrap:wrap}
 .it .no{width:20px;text-align:right;color:var(--mute);font-size:13px}
 .dot{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);flex:none;padding:0}
 .dot.w{background:var(--w)}.dot.r{background:var(--r)}.dot.g{background:var(--g)}.dot.b{background:var(--b)}.dot.o{background:var(--o)}
-.it input[type=text]{flex:1;height:40px;border:1px solid transparent;border-radius:7px;background:transparent;padding:0 8px;font-size:16px}
+.it input[type=text]{flex:1 1 160px;height:40px;border:1px solid transparent;border-radius:7px;background:transparent;padding:0 8px;font-size:16px}
 .it input[type=text]:hover,.it input[type=text]:focus{border-color:var(--line);background:var(--bg)}
 .it input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold)}
+.it select{height:32px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:13px;padding:0 4px}
 .mini{width:32px;height:36px;border:0;background:none;color:var(--mute);border-radius:6px;font-size:15px}
 .mini:hover{background:var(--bg);color:var(--ink)}
-.add{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
-.add input{flex:1;height:44px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 12px;font-size:16px}
+.linked{padding:4px 14px 8px;border-top:1px solid var(--line)}
+.linked h3{font-size:14px;color:var(--gold);margin:8px 0 4px}
+.linked button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 6px;border-radius:8px}
+.linked button:hover{background:var(--bg)}
+.add{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.add input{flex:1 1 180px;height:44px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 12px;font-size:16px}
+.add select{height:44px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 8px}
 .palette{display:flex;gap:8px;padding:10px 14px 0;align-items:center;font-size:13px;color:var(--mute)}
 .palette .dot[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:2px}
-.empty{color:var(--mute);font-size:14px;padding:18px 8px}
-.undo{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;display:none;gap:12px;align-items:center;font-size:14px}
-.undo.on{display:flex}.undo button{background:none;border:0;color:var(--gold);font-weight:700}
+.empty2{color:var(--mute);font-size:14px;padding:18px 8px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;display:none;gap:12px;align-items:center;font-size:14px;z-index:40}
+.toast.on{display:flex}.toast button{background:none;border:0;color:var(--gold);font-weight:700}
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:20;background:rgb(0 0 0 / .4);padding:16px}
+.modal.on{display:flex}
+.mbox{background:var(--panel);border-radius:16px;padding:20px;width:min(440px,100%);max-height:90vh;overflow:auto}
+.mbox h2{margin:0 0 12px;font-size:19px;color:var(--gold)}
+.crow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.crow input[type=text]{flex:1;height:42px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 10px;font-size:16px}
+.crow input[type=color]{width:42px;height:42px;border:1px solid var(--line);border-radius:9px;background:none;padding:2px}
+.viewer{position:fixed;inset:0;background:rgb(0 0 0 / .88);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:25;padding:16px;gap:12px}
+.viewer.on{display:flex}
+.viewer img{max-width:100%;max-height:calc(100vh - 110px);border-radius:8px}
+.viewer .vb{display:flex;gap:10px}
 </style>
 <div class="veil" id="veil"></div>
 <aside class="sheet" id="sheet" aria-hidden="true" aria-labelledby="shTitle">
   <div class="sh-h"><div style="flex:1"><h2 id="shTitle"></h2><p id="shSub"></p></div>
     <button class="btn icon" id="close" aria-label="關閉">×</button></div>
   <ol class="items" id="items"></ol>
+  <div class="linked" id="linked"></div>
   <div class="palette" id="palette">新事項顏色</div>
-  <form class="add" id="addForm"><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項"><button class="btn" type="submit">新增</button></form>
+  <form class="add" id="addForm"><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
+    <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
-<div class="undo" id="undo"><span>已刪除一項</span><button id="undoBtn">復原</button></div>
+<div class="modal" id="catModal"><div class="mbox" role="dialog" aria-labelledby="catH">
+  <h2 id="catH">編輯行事曆分類</h2>
+  <div id="catRows"></div>
+  <div style="display:flex;gap:8px;justify-content:space-between;margin-top:12px">
+    <button class="btn" id="catAdd">＋ 新增分類</button><button class="btn pri" id="catDone">完成</button></div>
+</div></div>
+<div class="viewer" id="viewer"><img id="vImg" alt="記事照片"><div class="vb">
+  <button class="btn" id="vDel">刪除這張</button><button class="btn pri" id="vClose">關閉</button></div></div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastBtn">復原</button></div>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const COLORS=[["w","白"],["r","紅"],["g","綠"],["b","藍"],["o","橙"]];
 const WD="一二三四五六日";
 const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const fromKey=k=>{const [y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d)};
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
 /* 農曆 */
 const lf=new Intl.DateTimeFormat("zh-TW-u-ca-chinese",{month:"long",day:"numeric"});
@@ -184,14 +274,33 @@ function fest(d,l){const m=d.getMonth()+1,dd=d.getDate();
 const isoWeek=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);
   return Math.ceil(((t-Date.UTC(t.getUTCFullYear(),0,1))/864e5+1)/7)};
 
-/* 資料：存在 pCloud（經過你自己的 Google Apps Script），內容先在這台裝置上加密 */
+
+
+/* ---------- 資料 ---------- */
 const API="https://script.google.com/macros/s/AKfycbxP8y-8y_RuWTO2AR5nHKDhxxByAx5qZyJYGDegup7FrtKoHjy6kAkK9CtqxY-KIqxZ/exec";
 const PCLOUD_CLIENT_ID=""; /* pCloud 審核通過後填入，「連接 pCloud」按鈕才會出現 */
-let data={},view=new Date(),openKey=null,newColor="w",lastDeleted=null;
+const DEFAULT_CATS=[{id:"annie",name:"Annie",color:"#f2c94c"},{id:"gaga",name:"GaGa",color:"#ff8fb1"}];
+let root={v:2,days:{},notes:[],cats:DEFAULT_CATS.slice()};
+let view=new Date(),openKey=null,newColor="w",filter="all",mode="cal",openNote=null,addCatSel=null;
 view=new Date(view.getFullYear(),view.getMonth(),1);
-let cred=null,version=0,dirty=new Set(),saving=false,saveTimer=null,lastSync=0;
+let cred=null,version=0,dirty=new Set(),saving=false,saveTimer=null,lastSync=0,hello=null;
 const CK="annie-cal-cred",DK="annie-cal-cache";
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+function normalize(d){
+  if(!d||typeof d!=="object")d={};
+  if(d.v!==2)d={v:2,days:d,notes:[],cats:DEFAULT_CATS.slice()};
+  d.days=d.days&&typeof d.days==="object"?d.days:{};
+  d.notes=Array.isArray(d.notes)?d.notes.filter(n=>n&&typeof n.id==="string"):[];
+  d.cats=Array.isArray(d.cats)&&d.cats.length?d.cats.filter(c=>c&&typeof c.id==="string"):DEFAULT_CATS.slice();
+  for(const k of Object.keys(d.days)){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!Array.isArray(d.days[k]))delete d.days[k];
+    else d.days[k]=d.days[k].filter(x=>x&&typeof x.t==="string")}
+  for(const n of d.notes){n.title=String(n.title||"");n.body=String(n.body||"");n.check=Array.isArray(n.check)?n.check:[];n.imgs=Array.isArray(n.imgs)?n.imgs:[];}
+  return d}
+const catOf=id=>root.cats.find(c=>c.id===id)||root.cats[0];
+const catId=x=>(x&&root.cats.some(c=>c.id===x))?x:root.cats[0].id;
+const safeColor=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:"#999999";
+const show=x=>filter==="all"||catId(x.cat)===filter;
+
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const hex=u=>[...new Uint8Array(u)].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -210,121 +319,261 @@ async function api(fn,extra){const r=await fetch(API,{method:"POST",body:JSON.st
 function setStatus(t){$("status").textContent=t}
 const hm=d=>String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
 function synced(){lastSync=Date.now();setStatus("已同步 "+hm(new Date())+(hello&&hello.storage==="pcloud"?" · pCloud":" · 雲端硬碟"))}
-async function cacheLocal(){if(store.get(CK))store.set(DK,JSON.stringify({version,blob:await enc(data),dirty:[...dirty]}))}
+
+function b64big(u){let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
+async function encBytes(u8){const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await aesKey(cred),u8));return JSON.stringify({iv:b64(iv),ct:b64big(ct)})}
+async function decBytes(s){const o=JSON.parse(s);return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(o.iv)},await aesKey(cred),unb64(o.ct)))}
+
+function mergeLocal(remote){remote=normalize(remote);
+  for(const k of dirty){
+    if(k==="cats")remote.cats=root.cats;
+    else if(k.startsWith("d:")){const d=k.slice(2);if(root.days[d]&&root.days[d].length)remote.days[d]=root.days[d];else delete remote.days[d]}
+    else if(k.startsWith("n:")){const id=k.slice(2),mine=root.notes.find(n=>n.id===id);remote.notes=remote.notes.filter(n=>n.id!==id);if(mine)remote.notes.push(mine)}}
+  return remote}
+async function cacheLocal(){if(store.get(CK))store.set(DK,JSON.stringify({version,blob:await enc(root),dirty:[...dirty]}))}
 function persist(k){dirty.add(k);cacheLocal();clearTimeout(saveTimer);setStatus("儲存中…");saveTimer=setTimeout(save,700)}
 async function save(){if(saving){clearTimeout(saveTimer);saveTimer=setTimeout(save,500);return}
   if(!dirty.size)return;saving=true;const sending=new Set(dirty);
   try{for(let tries=0;tries<4;tries++){
-      try{const r=await api("save",{base:version,blob:await enc(data)});version=r.version;for(const k of sending)dirty.delete(k);synced();break}
-      catch(e){if(e.message!=="conflict")throw e;
-        const remote=await dec(e.data.blob);for(const k of dirty){if(data[k]&&data[k].length)remote[k]=data[k];else delete remote[k]}
-        data=remote;version=e.data.version;render();if(openKey)renderItems()}}}
+      try{const r=await api("save",{base:version,blob:await enc(root)});version=r.version;for(const k of sending)dirty.delete(k);synced();break}
+      catch(e){if(e.message!=="conflict")throw e;root=mergeLocal(await dec(e.data.blob));version=e.data.version;refresh(true)}}}
   catch(e){setStatus(e.message==="wrong_password"?"密碼已變更，請重新登入":"暫時沒網路，恢復後會自動存")}
   finally{saving=false;cacheLocal();if(dirty.size){clearTimeout(saveTimer);saveTimer=setTimeout(save,8000)}}}
-async function pull(){const r=await api("load");const remote=await dec(r.blob);
-  for(const k of dirty){if(data[k]&&data[k].length)remote[k]=data[k];else delete remote[k]}
-  data=remote;version=r.version;render();if(openKey)renderItems();synced();cacheLocal();if(dirty.size)save()}
+async function pull(){const r=await api("load");root=mergeLocal(await dec(r.blob));version=r.version;refresh(true);synced();cacheLocal();if(dirty.size)save()}
 async function tick(){if(!cred||document.hidden||saving)return;
   try{const r=await api("ping");if(r.version!==version&&!dirty.size)await pull();else if(dirty.size)save();else synced()}
-  catch(e){if(e.message==="wrong_password"){lockOut("密碼已變更，請重新輸入")}else setStatus("暫時沒網路，"+(lastSync?"上次同步 "+hm(new Date(lastSync)):"恢復後會自動同步"))}}
+  catch(e){if(e.message==="wrong_password")lockOut("密碼已變更，請重新輸入");else setStatus("暫時沒網路，"+(lastSync?"上次同步 "+hm(new Date(lastSync)):"恢復後會自動同步"))}}
 
-/* 月曆 */
+/* ---------- 上方：畫面切換與分類 ---------- */
+function renderChips(){
+  $("chips").innerHTML=`<button class="chip" data-f="all" aria-pressed="${filter==="all"}">全部</button>`+
+    root.cats.map(c=>`<button class="chip" data-f="${esc(c.id)}" aria-pressed="${filter===c.id}"><span class="cdot" style="background:${safeColor(c.color)}"></span>${esc(c.name)}</button>`).join("")+
+    `<button class="chip ghost" id="editCats" aria-label="編輯分類">編輯分類</button>`}
+$("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="editCats"){openCats();return}
+  filter=b.dataset.f;if(filter!=="all"&&!root.cats.some(c=>c.id===filter))filter="all";refresh()});
+function setMode(m){mode=m;$("vCal").setAttribute("aria-pressed",m==="cal");$("vNotes").setAttribute("aria-pressed",m==="notes");
+  $("calView").style.display=m==="cal"?"flex":"none";$("notesView").classList.toggle("on",m==="notes");$("nav").style.display=m==="cal"?"flex":"none";refresh()}
+$("vCal").addEventListener("click",()=>setMode("cal"));$("vNotes").addEventListener("click",()=>setMode("notes"));
+function refresh(fromRemote){renderChips();if(mode==="cal")render();else renderNotes(fromRemote);if(openKey)renderItems()}
+
+/* ---------- 月曆 ---------- */
 function render(){
   const y=view.getFullYear(),m=view.getMonth(),now=new Date(),tk=key(now),lt=lunar(now);
-  $("title").innerHTML=esc(`${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 星期${WD[(now.getDay()+6)%7]}`)+(lt?`<small>農曆${esc(lt.mName+lt.dName)}</small>`:"");
-  $("monthName").textContent=`${y}年 ${m+1}月`;
-  const q=$("q").value.trim().toLowerCase();
+  $("title").innerHTML=esc(`${now.getMonth()+1}月${now.getDate()}日 星期${WD[(now.getDay()+6)%7]}`)+(lt?`<small>農曆${esc(lt.mName+lt.dName)}</small>`:"");
+  $("monthName").textContent=`${y}年 ${m+1}月`+(filter==="all"?"":" · "+catOf(filter).name);
+  const q=$("q").value.trim().toLowerCase(),many=filter==="all"&&root.cats.length>1;
+  const nByDate={};for(const n of root.notes)if(n.date&&show(n))nByDate[n.date]=(nByDate[n.date]||0)+1;
   const start=new Date(y,m,1);start.setDate(1-((start.getDay()+6)%7));
-  const end=new Date(y,m+1,0);const days=Math.round((end-start)/864e5)+1;const weeks=Math.ceil(days/7);
+  const end=new Date(y,m+1,0);const weeks=Math.ceil((Math.round((end-start)/864e5)+1)/7);
   let h='<div></div>'+[...WD].map(w=>`<div class="dow">星期${w}</div>`).join("");
-  for(let w=0;w<weeks;w++){const d0=new Date(start);d0.setDate(start.getDate()+w*7);
-    h+=`<div class="wk">${isoWeek(d0)}</div>`;
-    for(let i=0;i<7;i++){const d=new Date(d0);d.setDate(d0.getDate()+i);const k=key(d),l=lunar(d);
-      const tm=terms(d.getFullYear())[k],fs=fest(d,l);
+  for(let w=0;w<weeks;w++){const d0=new Date(start);d0.setDate(start.getDate()+w*7);h+=`<div class="wk">${isoWeek(d0)}</div>`;
+    for(let i=0;i<7;i++){const d=new Date(d0);d.setDate(d0.getDate()+i);const k=key(d),l=lunar(d),tm=terms(d.getFullYear())[k],fs=fest(d,l);
       let sub=fs?`<span class="fest">${esc(fs)}</span>`:tm?`<span class="term">${esc(tm)}</span>`:l?`<span>${esc(l.dy===1?l.mName:l.dName)}</span>`:"";
       if(fs&&tm)sub+=`<span class="term">${esc(tm)}</span>`;
-      const items=(data[k]||[]).map((it,j)=>{const hit=!q||it.t.toLowerCase().includes(q);
-        return`<li class="c-${esc(it.c||"w")}${it.d?" done":""}${hit?"":" dim"}">${j+1}. ${esc(it.t)}</li>`}).join("");
+      if(nByDate[k])sub+=`<span class="nb">記 ${nByDate[k]}</span>`;
+      const list=(root.days[k]||[]).filter(show);
+      const items=list.map((it,j)=>{const hit=!q||it.t.toLowerCase().includes(q);
+        return`<li class="c-${esc(it.c||"w")}${it.d?" done":""}${hit?"":" dim"}">${many?`<span class="cdot" style="background:${safeColor(catOf(it.cat).color)}"></span>`:""}${j+1}. ${esc(it.t)}</li>`}).join("");
       h+=`<div class="day${d.getMonth()!==m?" out":""}${k===tk?" today":""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
         <div class="dn"><b>${d.getDate()}</b>${sub}</div>${items?`<ol>${items}</ol>`:""}</div>`}}
   $("grid").innerHTML=h;
-  if(q){let n=0;for(const k in data)for(const it of data[k])if(it.t.toLowerCase().includes(q))n++;$("hint").textContent=`找到 ${n} 筆含「${$("q").value.trim()}」的事項（本月以外的請換月查看）`}
+  if(q){let n=0;for(const k in root.days)for(const it of root.days[k])if(show(it)&&it.t.toLowerCase().includes(q))n++;
+    $("hint").textContent=`找到 ${n} 筆含「${$("q").value.trim()}」的事項（本月以外的請換月查看）`}
   else $("hint").textContent="點任一天就能新增或修改事項 · 鍵盤 ← → 換月";
 }
 
-/* 編輯單日 */
+/* ---------- 單日編輯 ---------- */
+function catOptions(sel){return root.cats.map(c=>`<option value="${esc(c.id)}"${c.id===sel?" selected":""}>${esc(c.name)}</option>`).join("")}
 function openDay(k){openKey=k;const d=fromKey(k),l=lunar(d),tm=terms(d.getFullYear())[k],fs=fest(d,l);
   $("shTitle").textContent=`${d.getMonth()+1}月${d.getDate()}日 星期${WD[(d.getDay()+6)%7]}`;
   $("shSub").textContent=[l?`農曆${l.mName}${l.dName}`:"",fs,tm].filter(Boolean).join(" · ");
+  addCatSel=filter!=="all"?filter:(addCatSel&&root.cats.some(c=>c.id===addCatSel)?addCatSel:root.cats[0].id);
   renderItems();$("sheet").classList.add("on");$("veil").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
   setTimeout(()=>$("addInput").focus(),60)}
 function closeDay(){openKey=null;$("sheet").classList.remove("on");$("veil").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");render()}
-function renderItems(){const list=data[openKey]||[];
+function renderItems(){const list=root.days[openKey]||[];
   $("items").innerHTML=list.length?list.map((it,i)=>`<li class="it" data-i="${i}">
     <span class="no">${i+1}.</span>
     <button class="dot ${esc(it.c||"w")}" data-act="color" aria-label="換顏色"></button>
     <input type="text" value="${esc(it.t)}" class="c-${esc(it.c||"w")}" data-act="text" aria-label="事項 ${i+1}">
+    <select data-act="cat" aria-label="分類">${catOptions(catId(it.cat))}</select>
     <input type="checkbox" data-act="done" ${it.d?"checked":""} aria-label="完成">
     <button class="mini" data-act="up" aria-label="上移">↑</button>
     <button class="mini" data-act="down" aria-label="下移">↓</button>
-    <button class="mini" data-act="del" aria-label="刪除">✕</button></li>`).join(""):`<li class="empty">這天還沒有事項，從下面輸入第一筆。</li>`}
-function mutate(fn){const list=(data[openKey]||[]).slice();fn(list);if(list.length)data[openKey]=list;else delete data[openKey];persist(openKey);renderItems();render()}
-
+    <button class="mini" data-act="del" aria-label="刪除">✕</button></li>`).join(""):`<li class="empty2">這天還沒有事項，從下面輸入第一筆。</li>`;
+  const ns=root.notes.filter(n=>n.date===openKey);
+  $("linked").innerHTML=`<h3>這天的記事</h3>`+ns.map(n=>`<button data-note="${esc(n.id)}"><span class="cdot" style="background:${safeColor(catOf(n.cat).color)}"></span>${esc(n.title||firstLine(n)||"（無標題）")}</button>`).join("")+
+    `<button data-note="__new">＋ 新增這天的記事</button>`;
+  $("addCat").innerHTML=catOptions(addCatSel)}
+function mutate(fn){const k=openKey;const list=(root.days[k]||[]).slice();fn(list);if(list.length)root.days[k]=list;else delete root.days[k];persist("d:"+k);renderItems();render()}
 $("palette").insertAdjacentHTML("beforeend",COLORS.map(([c,n])=>`<button class="dot ${c}" data-c="${c}" aria-label="${n}色" aria-pressed="${c==="w"}"></button>`).join(""));
 $("palette").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;newColor=b.dataset.c;
   for(const x of $("palette").querySelectorAll("[data-c]"))x.setAttribute("aria-pressed",x===b)});
+$("addCat").addEventListener("change",e=>{addCatSel=e.target.value});
 $("addForm").addEventListener("submit",e=>{e.preventDefault();const t=$("addInput").value.trim();if(!t||!openKey)return;
-  mutate(l=>l.push({t,c:newColor,d:false}));$("addInput").value="";$("addInput").focus()});
-$("items").addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;const i=+b.closest(".it").dataset.i,a=b.dataset.act;
+  mutate(l=>l.push({t,c:newColor,d:false,cat:$("addCat").value}));$("addInput").value="";$("addInput").focus()});
+$("items").addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b||b.tagName==="SELECT"||b.type==="checkbox"||b.type==="text")return;const i=+b.closest(".it").dataset.i,a=b.dataset.act;
   if(a==="color")mutate(l=>{const n=COLORS.findIndex(c=>c[0]===(l[i].c||"w"));l[i]={...l[i],c:COLORS[(n+1)%COLORS.length][0]}});
   if(a==="up"&&i>0)mutate(l=>{[l[i-1],l[i]]=[l[i],l[i-1]]});
   if(a==="down")mutate(l=>{if(i<l.length-1)[l[i+1],l[i]]=[l[i],l[i+1]]});
-  if(a==="del"){lastDeleted={k:openKey,i,it:data[openKey][i]};mutate(l=>l.splice(i,1));showUndo()}});
+  if(a==="del"){const k=openKey,it=root.days[k][i];mutate(l=>l.splice(i,1));toast("已刪除一項",()=>{const l=(root.days[k]||[]).slice();l.splice(i,0,it);root.days[k]=l;persist("d:"+k);refresh()})}});
 $("items").addEventListener("change",e=>{const b=e.target;const li=b.closest(".it");if(!li)return;const i=+li.dataset.i;
   if(b.dataset.act==="done")mutate(l=>{l[i]={...l[i],d:b.checked}});
-  if(b.dataset.act==="text"){const t=b.value.trim();if(t)mutate(l=>{l[i]={...l[i],t}});else{lastDeleted={k:openKey,i,it:data[openKey][i]};mutate(l=>l.splice(i,1));showUndo()}}});
+  if(b.dataset.act==="cat")mutate(l=>{l[i]={...l[i],cat:b.value}});
+  if(b.dataset.act==="text"){const t=b.value.trim();if(t)mutate(l=>{l[i]={...l[i],t}});else{const k=openKey,it=root.days[k][i];mutate(l=>l.splice(i,1));
+    toast("已刪除一項",()=>{const l=(root.days[k]||[]).slice();l.splice(i,0,it);root.days[k]=l;persist("d:"+k);refresh()})}}});
 $("items").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset.act==="text")e.target.blur()});
-let undoTimer;function showUndo(){$("undo").classList.add("on");clearTimeout(undoTimer);undoTimer=setTimeout(()=>$("undo").classList.remove("on"),6000)}
-$("undoBtn").addEventListener("click",()=>{if(!lastDeleted)return;const {k,i,it}=lastDeleted;const l=(data[k]||[]).slice();l.splice(i,0,it);data[k]=l;persist(k);
-  lastDeleted=null;$("undo").classList.remove("on");if(openKey===k)renderItems();render()});
+$("linked").addEventListener("click",e=>{const b=e.target.closest("[data-note]");if(!b)return;const k=openKey;closeDay();setMode("notes");
+  if(b.dataset.note==="__new")newNote(k);else showNote(b.dataset.note)});
 
+/* ---------- 記事本 ---------- */
+const firstLine=n=>(n.body||"").split("\n").find(s=>s.trim())||(n.check[0]&&n.check[0].t)||"";
+const fmtDate=k=>{const d=fromKey(k);return`${d.getMonth()+1}/${d.getDate()}`};
+function noteMatches(n,q){if(!q)return true;q=q.toLowerCase();return(n.title+" "+n.body+" "+n.check.map(c=>c.t).join(" ")).toLowerCase().includes(q)}
+function renderNotes(fromRemote){const q=$("q").value.trim();
+  const list=root.notes.filter(n=>show(n)&&noteMatches(n,q)).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||(b.upd||0)-(a.upd||0));
+  $("nl").innerHTML=list.length?list.map(n=>{const done=n.check.filter(c=>c.d).length;
+    return`<li><button data-id="${esc(n.id)}" aria-current="${n.id===openNote}">
+      <div class="nt"><span class="cdot" style="background:${safeColor(catOf(n.cat).color)}"></span>${n.pin?'<span class="pin">釘選</span>':""}${esc(n.title||"（無標題）")}</div>
+      <div class="ns">${esc(n.body.slice(0,120))}</div>
+      <div class="nm">${n.date?esc(fmtDate(n.date))+" · ":""}${n.check.length?`清單 ${done}/${n.check.length} · `:""}${n.imgs.length?`照片 ${n.imgs.length} · `:""}${n.upd?esc(new Date(n.upd).toLocaleDateString("zh-TW")):""}</div></button></li>`}).join("")
+    :`<li class="empty2">${q?"找不到符合的記事":"還沒有記事，按上面「新增記事」開始。"}</li>`;
+  const ed=$("ned");if(!fromRemote||!ed.contains(document.activeElement))renderEditor()}
+$("nl").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b)showNote(b.dataset.id)});
+function showNote(id){openNote=id;$("notesView").classList.add("editing");renderNotes();renderEditor()}
+function newNote(date){const n={id:uid("n"),title:"",body:"",cat:filter!=="all"?filter:root.cats[0].id,pin:false,date:date||"",check:[],imgs:[],upd:Date.now()};
+  root.notes.push(n);persist("n:"+n.id);showNote(n.id);setTimeout(()=>{const t=document.querySelector(".ned .ttl");if(t)t.focus()},50)}
+$("newNote").addEventListener("click",()=>newNote(""));
+const noteById=id=>root.notes.find(n=>n.id===id);
+function editNote(id,fn,rerender){const n=noteById(id);if(!n)return;fn(n);n.upd=Date.now();persist("n:"+id);renderNotesListOnly();if(rerender)renderEditor()}
+function renderNotesListOnly(){const a=document.activeElement;renderNotes(true);if(a&&document.contains(a))a.focus()}
+function renderEditor(){const ed=$("ned"),n=noteById(openNote);
+  if(!n){ed.innerHTML='<p class="empty">選一則記事，或按「新增記事」。</p>';return}
+  ed.innerHTML=`<button class="btn back" id="nBack">‹ 回記事列表</button>
+    <input class="ttl" id="nTitle" placeholder="標題" value="${esc(n.title)}" aria-label="標題">
+    <div class="meta">
+      <select id="nCat" aria-label="分類">${catOptions(catId(n.cat))}</select>
+      <button class="btn" id="nPin" aria-pressed="${!!n.pin}">${n.pin?"已釘選":"釘選"}</button>
+      <label style="font-size:14px;color:var(--mute)">連到日期 <input type="date" id="nDate" value="${esc(n.date||"")}"></label>
+      ${n.date?'<button class="btn" id="nDateClr">取消日期</button>':""}
+      <span class="grow"></span><button class="btn danger" id="nDel">刪除記事</button></div>
+    <textarea id="nBody" placeholder="寫點什麼…" aria-label="內容">${esc(n.body)}</textarea>
+    <h3>勾選清單</h3>
+    <ul class="ck" id="nCk">${n.check.map((c,i)=>`<li class="${c.d?"done":""}" data-i="${i}"><input type="checkbox" ${c.d?"checked":""} aria-label="完成">
+      <input type="text" value="${esc(c.t)}" aria-label="清單項目 ${i+1}"><button class="mini" data-del="${i}" aria-label="刪除">✕</button></li>`).join("")}</ul>
+    <form class="ckadd" id="nCkAdd"><input id="nCkIn" placeholder="新增清單項目，按 Enter" autocomplete="off" aria-label="新增清單項目"><button class="btn" type="submit">新增</button></form>
+    <h3>照片</h3>
+    <div class="photos" id="nPh">${n.imgs.map(id=>`<button data-img="${esc(id)}" aria-label="看照片">載入中…</button>`).join("")}
+      <label>＋ 加入照片<input type="file" id="nFile" accept="image/*" multiple hidden></label></div>`;
+  for(const id of n.imgs)loadThumb(id)}
+$("ned").addEventListener("input",e=>{const id=openNote;
+  if(e.target.id==="nTitle")editNote(id,n=>{n.title=e.target.value});
+  if(e.target.id==="nBody")editNote(id,n=>{n.body=e.target.value});
+  const li=e.target.closest("#nCk li");if(li&&e.target.type==="text"){const i=+li.dataset.i;editNote(id,n=>{if(n.check[i])n.check[i]={...n.check[i],t:e.target.value}})}});
+$("ned").addEventListener("change",e=>{const id=openNote;
+  if(e.target.id==="nCat")editNote(id,n=>{n.cat=e.target.value});
+  if(e.target.id==="nDate")editNote(id,n=>{n.date=e.target.value||""},true);
+  if(e.target.id==="nFile"){addPhotos(id,[...e.target.files]);e.target.value=""}
+  const li=e.target.closest("#nCk li");if(li&&e.target.type==="checkbox"){const i=+li.dataset.i;editNote(id,n=>{n.check[i]={...n.check[i],d:e.target.checked}},true)}});
+$("ned").addEventListener("click",e=>{const id=openNote,t=e.target;
+  if(t.id==="nBack"){openNote=null;$("notesView").classList.remove("editing");renderNotes();return}
+  if(t.id==="nPin")editNote(id,n=>{n.pin=!n.pin},true);
+  if(t.id==="nDateClr")editNote(id,n=>{n.date=""},true);
+  if(t.dataset&&t.dataset.del!=null){const i=+t.dataset.del;editNote(id,n=>{n.check.splice(i,1)},true)}
+  if(t.id==="nDel"){const n=noteById(id),idx=root.notes.indexOf(n);root.notes.splice(idx,1);persist("n:"+id);openNote=null;$("notesView").classList.remove("editing");renderNotes();
+    const timer=setTimeout(()=>{for(const im of n.imgs)api("delFile",{name:im}).catch(()=>{})},8000);
+    toast("已刪除記事",()=>{clearTimeout(timer);root.notes.push(n);persist("n:"+id);showNote(id)})}
+  const ph=t.closest("[data-img]");if(ph)openViewer(id,ph.dataset.img)});
+$("ned").addEventListener("submit",e=>{if(e.target.id!=="nCkAdd")return;e.preventDefault();const v=$("nCkIn").value.trim();if(!v)return;
+  editNote(openNote,n=>{n.check.push({t:v,d:false})},true);setTimeout(()=>$("nCkIn")&&$("nCkIn").focus(),30)});
+
+/* ---------- 照片：縮小 → 加密 → 一張一張存 ---------- */
+const imgCache={};
+function compress(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const MAX=1600,sc=Math.min(1,MAX/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement("canvas");
+    c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+    c.toBlob(b=>b?res(b):rej(new Error("壓縮失敗")),"image/jpeg",0.8)};im.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("無法讀取這張照片"))};im.src=url})}
+async function addPhotos(noteId,files){let ok=0;
+  for(const f of files){try{setStatus(`照片上傳中…（${ok+1}/${files.length}）`);const blob=await compress(f);
+      const name=uid("img_").toLowerCase().replace(/[^a-z0-9_]/g,"");const data=await encBytes(new Uint8Array(await blob.arrayBuffer()));
+      await api("putFile",{name,data});imgCache[name]=URL.createObjectURL(blob);editNote(noteId,n=>{n.imgs.push(name)},openNote===noteId);ok++}
+    catch(e){setStatus("照片上傳失敗："+(e.detail||e.message))}}
+  if(ok)setStatus(`已加入 ${ok} 張照片`)}
+async function imgUrl(id){if(imgCache[id])return imgCache[id];const r=await api("getFile",{name:id});if(!r.data)throw new Error("找不到照片");
+  return imgCache[id]=URL.createObjectURL(new Blob([await decBytes(r.data)],{type:"image/jpeg"}))}
+async function loadThumb(id){try{const u=await imgUrl(id);const b=document.querySelector(`#nPh [data-img="${CSS.escape(id)}"]`);if(b){b.style.backgroundImage=`url("${u}")`;b.textContent=""}}
+  catch(e){const b=document.querySelector(`#nPh [data-img="${CSS.escape(id)}"]`);if(b)b.textContent="無法載入"}}
+let viewing=null;
+async function openViewer(noteId,id){viewing={noteId,id};$("viewer").classList.add("on");$("vImg").removeAttribute("src");try{$("vImg").src=await imgUrl(id)}catch(e){}}
+$("vClose").addEventListener("click",()=>{viewing=null;$("viewer").classList.remove("on")});
+$("vDel").addEventListener("click",()=>{if(!viewing)return;const {noteId,id}=viewing;$("viewer").classList.remove("on");viewing=null;
+  editNote(noteId,n=>{n.imgs=n.imgs.filter(x=>x!==id)},true);const timer=setTimeout(()=>api("delFile",{name:id}).catch(()=>{}),8000);
+  toast("已刪除照片",()=>{clearTimeout(timer);editNote(noteId,n=>{n.imgs.push(id)},true)})});
+
+/* ---------- 分類編輯 ---------- */
+function openCats(){renderCatRows();$("catModal").classList.add("on")}
+function renderCatRows(){$("catRows").innerHTML=root.cats.map((c,i)=>`<div class="crow" data-i="${i}">
+  <input type="color" value="${safeColor(c.color)}" aria-label="顏色"><input type="text" value="${esc(c.name)}" aria-label="分類名稱">
+  <button class="mini" data-up="${i}" aria-label="上移">↑</button><button class="mini danger" data-rm="${i}" aria-label="刪除分類" ${root.cats.length<2?"disabled":""}>✕</button></div>`).join("")}
+function catsChanged(){persist("cats");renderChips();if(mode==="cal")render();else renderNotes()}
+$("catRows").addEventListener("change",e=>{const row=e.target.closest(".crow");if(!row)return;const i=+row.dataset.i;
+  if(e.target.type==="color")root.cats[i]={...root.cats[i],color:e.target.value};
+  if(e.target.type==="text"){const v=e.target.value.trim();if(v)root.cats[i]={...root.cats[i],name:v};else e.target.value=root.cats[i].name}catsChanged()});
+$("catRows").addEventListener("click",e=>{const t=e.target;
+  if(t.dataset.up!=null){const i=+t.dataset.up;if(i>0){[root.cats[i-1],root.cats[i]]=[root.cats[i],root.cats[i-1]];catsChanged();renderCatRows()}}
+  if(t.dataset.rm!=null&&root.cats.length>1){const i=+t.dataset.rm,gone=root.cats[i];root.cats.splice(i,1);const to=root.cats[0].id;
+    for(const k in root.days)if(root.days[k].some(x=>x.cat===gone.id)){root.days[k]=root.days[k].map(x=>x.cat===gone.id?{...x,cat:to}:x);dirty.add("d:"+k)}
+    for(const n of root.notes)if(n.cat===gone.id){n.cat=to;dirty.add("n:"+n.id)}
+    if(filter===gone.id)filter="all";catsChanged();renderCatRows()}});
+$("catAdd").addEventListener("click",()=>{root.cats.push({id:uid("c"),name:"新分類",color:"#7aa7ff"});catsChanged();renderCatRows();
+  const ins=$("catRows").querySelectorAll('input[type=text]');const last=ins[ins.length-1];if(last){last.focus();last.select()}});
+$("catDone").addEventListener("click",()=>$("catModal").classList.remove("on"));
+
+/* ---------- 共用 ---------- */
+let toastTimer,toastUndo=null;
+function toast(msg,undo){$("toastMsg").textContent=msg;toastUndo=undo;$("toastBtn").style.display=undo?"":"none";$("toast").classList.add("on");
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$("toast").classList.remove("on");toastUndo=null},7000)}
+$("toastBtn").addEventListener("click",()=>{if(toastUndo)toastUndo();toastUndo=null;$("toast").classList.remove("on")});
 $("grid").addEventListener("click",e=>{const d=e.target.closest(".day");if(d)openDay(d.dataset.k)});
 $("grid").addEventListener("keydown",e=>{const d=e.target.closest(".day");if(d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openDay(d.dataset.k)}});
 $("close").addEventListener("click",closeDay);$("veil").addEventListener("click",closeDay);
 const shift=n=>{view=new Date(view.getFullYear(),view.getMonth()+n,1);render()};
 $("prev").addEventListener("click",()=>shift(-1));$("next").addEventListener("click",()=>shift(1));
 $("todayBtn").addEventListener("click",()=>{const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);render()});
-$("q").addEventListener("input",render);
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&openKey){closeDay();return}
-  if(openKey||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+$("q").addEventListener("input",()=>refresh());
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("viewer").classList.contains("on")){$("vClose").click();return}
+    if($("catModal").classList.contains("on")){$("catModal").classList.remove("on");return}if(openKey){closeDay();return}}
+  if(mode!=="cal"||openKey||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
   if(e.key==="ArrowLeft")shift(-1);if(e.key==="ArrowRight")shift(1)});
-let lastDay=key(new Date());setInterval(()=>{if(key(new Date())!==lastDay){lastDay=key(new Date());if(!openKey)render()}},60000);
+let lastDay=key(new Date());setInterval(()=>{if(key(new Date())!==lastDay){lastDay=key(new Date());if(!openKey&&mode==="cal")render()}},60000);
 
-/* 登入 */
-let hello=null,setupMode=false;
-function lockOut(msg){cred=null;store.del(CK);store.del(DK);data={};version=0;dirty.clear();render();
-  $("gate").classList.remove("off");$("pw").value="";$("pw2").value="";$("gerr").textContent=msg||"";showGate()}
-function showGate(){setupMode=hello&&!hello.ready;
-  $("gmsg").textContent=!hello?"連不上後台，請確認網路後重新整理":setupMode?"第一次使用：請設定一組只有你知道的密碼（至少 8 個字）。忘記密碼就打不開資料，請記好。":"請輸入密碼";
-  $("pw2").style.display=setupMode?"block":"none";$("gobtn").textContent=setupMode?"設定密碼並開始使用":"打開";
-  setTimeout(()=>$("pw").focus(),50)}
+/* ---------- pCloud ---------- */
 async function connectPcloud(){const t=sessionStorage.getItem("pc-token"),h=sessionStorage.getItem("pc-host");if(!t||!cred)return;
   sessionStorage.removeItem("pc-token");sessionStorage.removeItem("pc-host");setStatus("正在把資料搬到 pCloud…");
   try{await api("setPcloud",{token:t,host:h});hello.storage="pcloud";synced()}catch(e){setStatus("連接 pCloud 失敗："+(e.detail||e.message))}}
-function showPcloudBtn(){const b=$("pcloudBtn");b.style.display=PCLOUD_CLIENT_ID&&hello&&hello.storage!=="pcloud"?"inline-block":"none"}
+function showPcloudBtn(){$("pcloudBtn").style.display=PCLOUD_CLIENT_ID&&hello&&hello.storage!=="pcloud"?"inline-block":"none"}
 $("pcloudBtn").addEventListener("click",()=>{location.href="https://my.pcloud.com/oauth2/authorize?client_id="+encodeURIComponent(PCLOUD_CLIENT_ID)+"&response_type=token&redirect_uri="+encodeURIComponent(location.origin+location.pathname)});
-async function enter(){$("gate").classList.add("off");render();await pull();await connectPcloud();showPcloudBtn();window.annieImport=async obj=>{let n=0;
-  for(const k in obj){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!Array.isArray(obj[k]))continue;
-    data[k]=obj[k].filter(x=>x&&typeof x.t==="string").map(x=>({t:x.t,c:/^[wrgbo]$/.test(x.c)?x.c:"w",d:!!x.d}));dirty.add(k);n++}
-  render();await save();return n}}
+
+/* ---------- 登入 ---------- */
+let setupMode=false;
+function lockOut(msg){cred=null;store.del(CK);store.del(DK);root=normalize({});version=0;dirty.clear();refresh();
+  $("gate").classList.remove("off");$("pw").value="";$("pw2").value="";$("gerr").textContent=msg||"";showGate()}
+function showGate(){setupMode=hello&&!hello.ready;
+  $("gmsg").textContent=!hello?"連不上後台，請確認網路後重新整理":setupMode?"第一次使用：請設定一組只有你知道的密碼（至少 8 個字）。忘記密碼就打不開資料，請記好。":"請輸入密碼";
+  $("pw2").style.display=setupMode?"block":"none";$("gobtn").textContent=setupMode?"設定密碼並開始使用":"打開";setTimeout(()=>$("pw").focus(),50)}
+async function enter(){$("gate").classList.add("off");refresh();await pull();await connectPcloud();showPcloudBtn();
+  window.annieImport=async(obj,cat)=>{let n=0;const c=catId(cat);
+    for(const k in obj){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!Array.isArray(obj[k]))continue;
+      root.days[k]=obj[k].filter(x=>x&&typeof x.t==="string").map(x=>({t:x.t,c:/^[wrgbo]$/.test(x.c)?x.c:"w",d:!!x.d,cat:c}));dirty.add("d:"+k);n++}
+    refresh();await save();return n}}
 $("gform").addEventListener("submit",async e=>{e.preventDefault();$("gerr").textContent="";const pw=$("pw").value;
   if(!hello){location.reload();return}
-  if(setupMode){if(pw.length<8){$("gerr").textContent="密碼至少要 8 個字";return}
-    if(pw!==$("pw2").value){$("gerr").textContent="兩次輸入的密碼不一樣";return}}
+  if(setupMode){if(pw.length<8){$("gerr").textContent="密碼至少要 8 個字";return}if(pw!==$("pw2").value){$("gerr").textContent="兩次輸入的密碼不一樣";return}}
   else if(!pw){$("gerr").textContent="請輸入密碼";return}
   $("gobtn").disabled=true;$("gobtn").textContent="處理中…";
   try{if(setupMode){const salt=b64(crypto.getRandomValues(new Uint8Array(16)));cred=await derive(pw,salt);
-      const r=await api("setup",{salt,auth:cred.auth,blob:await enc({})});version=r.version}
+      const r=await api("setup",{salt,auth:cred.auth,blob:await enc(normalize({}))});version=r.version;hello.ready=true;hello.salt=salt}
     else{cred=await derive(pw,hello.salt);await api("ping")}
     if($("remember").checked)store.set(CK,JSON.stringify(cred));await enter()}
   catch(err){cred=null;$("gerr").textContent=err.message==="wrong_password"?"密碼不對，請再試一次":err.message==="server"?"後台出錯："+(err.detail||""):"連線失敗，請稍後再試"}
@@ -335,12 +584,11 @@ $("lock").addEventListener("click",()=>lockOut("已鎖定"));
   if(location.hash.includes("access_token=")){const q=new URLSearchParams(location.hash.slice(1));
     try{sessionStorage.setItem("pc-token",q.get("access_token")||"");sessionStorage.setItem("pc-host",q.get("hostname")||"api.pcloud.com")}catch(e){}
     history.replaceState(null,"",location.pathname)}
-  render();
-  if(API.includes("__API")){$("gmsg").textContent="後台網址還沒設定";return}
+  refresh();
   const saved=store.get(CK);
   if(saved){try{cred=JSON.parse(saved);const c=JSON.parse(store.get(DK)||"null");
-      if(c){data=await dec(c.blob);version=c.version;dirty=new Set(c.dirty||[])}
-      $("gate").classList.add("off");render();setStatus("同步中…")}catch(e){cred=null}}
+      if(c){root=normalize(await dec(c.blob));version=c.version;dirty=new Set(c.dirty||[])}
+      $("gate").classList.add("off");refresh();setStatus("同步中…")}catch(e){cred=null}}
   try{hello=await api("hello")}catch(e){hello=null}
   if(cred){try{await enter()}catch(e){if(e.message==="wrong_password")lockOut("密碼已變更，請重新輸入");else setStatus("暫時沒網路，先顯示這台裝置上的資料")}}
   else showGate()})();
