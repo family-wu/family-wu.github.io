@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annie 的日曆清單</title>
+<meta name="theme-color" content="#2b2b2d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="日曆清單">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, personal, a desk tool used many times a day.
+   IDEA: the frosted month board — one month at a glance, numbered notes in each square.
+   PICTURE: the month grid itself fills the screen; today framed in warm yellow.
+   COLOUR and TYPE: graphite glass by night, paper white by day; marigold for dates; five ink colours for notes. Noto Sans TC.
+   LAYOUT: slim top bar, week-number column, seven equal columns; a side sheet opens to edit one day. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f2ec,#2b2b2d);--panel:light-dark(#ffffff,#353537);--line:light-dark(#e2ddd0,#454547);
+--ink:light-dark(#2a2926,#ececea);--mute:light-dark(#8a857a,#9a9a98);--gold:light-dark(#b07d00,#f2c94c);
+--today:light-dark(#e0a800,#f5d000);--w:var(--ink);--r:light-dark(#d1302a,#ff6b5e);--g:light-dark(#2f8a3c,#6fd47c);
+--b:light-dark(#2457c9,#7aa7ff);--o:light-dark(#c8640a,#ffad5c);--term:light-dark(#2f8a3c,#8ee39a);--fest:light-dark(#c8640a,#ffb35c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px max(2vw,12px);border-bottom:1px solid var(--line)}
+.top h1{margin:0;font-size:17px;font-weight:700;color:var(--gold);flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top h1 small{font-size:14px;font-weight:500;color:var(--mute);margin-inline-start:8px}
+.btn{min-height:38px;min-width:38px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.btn:hover{border-color:var(--gold)}
+.btn.icon{padding:0;font-size:17px}
+.search{height:38px;width:150px;border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:0 10px;font-size:16px}
+.status{font-size:13px;color:var(--mute);white-space:nowrap}
+
+</style>
+<header class="top">
+  <h1 id="title">日曆清單</h1>
+  <input id="q" class="search" type="search" placeholder="搜尋…" aria-label="搜尋事項">
+  <button class="btn icon" id="prev" aria-label="上個月">‹</button>
+  <button class="btn" id="todayBtn">今天</button>
+  <button class="btn icon" id="next" aria-label="下個月">›</button>
+  <button class="btn" id="pcloudBtn" style="display:none">連接 pCloud</button>
+  <button class="btn" id="lock" title="鎖定（下次要重新輸入密碼）">鎖定</button>
+  <span class="status" id="status">載入中…</span>
+</header>
+
+<style>
+.wrap{padding:0 max(1vw,6px) 12px;height:calc(100% - 60px);display:flex;flex-direction:column}
+.month{font-size:15px;color:var(--gold);font-weight:700;text-align:center;padding:8px 0 2px}
+.grid{flex:1;display:grid;grid-template-columns:32px repeat(7,minmax(0,1fr));grid-auto-rows:auto;min-height:560px}
+.dow{color:var(--gold);text-align:center;font-weight:500;font-size:14px;padding:4px 0 6px}
+.wk{color:var(--gold);opacity:.7;font-size:13px;display:flex;align-items:center;justify-content:center}
+.day{border-top:1px solid var(--line);padding:5px 6px 8px;min-height:104px;cursor:pointer;border-radius:4px;position:relative}
+.day:hover{background:color-mix(in srgb,var(--gold) 7%,transparent)}
+.day.out{opacity:.35}
+.day.today{outline:2px solid var(--today);outline-offset:-2px;border-radius:6px}
+.dn{display:flex;gap:6px;align-items:baseline;font-size:14px;color:var(--gold)}
+.dn b{font-weight:700}
+.dn span{font-size:13px}
+.dn .term{color:var(--term)}.dn .fest{color:var(--fest)}
+.day ol{margin:3px 0 0;padding:0;list-style:none;font-size:13.5px;line-height:1.4}
+.day li{overflow-wrap:anywhere}
+.day li.done{text-decoration:line-through;opacity:.5}
+.day li.dim{opacity:.18}
+.c-w{color:var(--w)}.c-r{color:var(--r)}.c-g{color:var(--g)}.c-b{color:var(--b)}.c-o{color:var(--o)}
+.hint{font-size:13px;color:var(--mute);text-align:center;padding-top:6px}
+@media(max-width:700px){
+  .grid{grid-template-columns:repeat(7,minmax(0,1fr))}.wk{display:none}
+  .day{min-height:74px;padding:3px}.day ol{font-size:12px}.dn span{display:none}
+  .search{width:110px}.top h1 small{display:none}}
+</style>
+
+<style>
+.gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+.gate.off{display:none}
+.gbox{width:min(380px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px 22px;box-shadow:0 20px 50px rgb(0 0 0 / .18)}
+.gbox h2{margin:0 0 4px;color:var(--gold);font-size:22px}
+.gbox p{margin:0 0 16px;color:var(--mute);font-size:14px}
+.gbox input[type=password]{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px;margin-bottom:10px}
+.gbox label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin:4px 0 14px}
+.gbox .go{width:100%;height:46px;border:0;border-radius:10px;background:var(--gold);color:#1d1b16;font-weight:700;font-size:16px}
+.gerr{color:var(--r);font-size:14px;min-height:20px;margin-top:10px}
+</style>
+<div class="gate" id="gate"><form class="gbox" id="gform">
+  <h2>Annie 的日曆清單</h2><p id="gmsg">連線中…</p>
+  <input type="password" id="pw" placeholder="密碼" autocomplete="current-password" aria-label="密碼">
+  <input type="password" id="pw2" placeholder="再輸入一次密碼" autocomplete="new-password" aria-label="再輸入一次密碼" style="display:none">
+  <label><input type="checkbox" id="remember" checked> 記住這台裝置（下次不用再輸入）</label>
+  <button class="go" id="gobtn" type="submit">打開</button>
+  <div class="gerr" id="gerr" role="alert"></div>
+</form></div>
+<main class="wrap">
+  <div class="month" id="monthName"></div>
+  <div class="grid" id="grid" role="grid" aria-label="月曆"></div>
+  <div class="hint" id="hint">點任一天就能新增或修改事項 · 鍵盤 ← → 換月</div>
+</main>
+
+<style>
+.veil{position:fixed;inset:0;background:rgb(0 0 0 / .35);display:none}
+.veil.on{display:block}
+.sheet{position:fixed;top:0;right:0;height:100%;width:min(440px,100%);background:var(--panel);border-left:1px solid var(--line);
+  box-shadow:-12px 0 40px rgb(0 0 0 / .25);display:flex;flex-direction:column;transform:translateX(105%);transition:transform .2s ease}
+.sheet.on{transform:none}
+.sh-h{padding:16px 18px 10px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:10px}
+.sh-h h2{margin:0;font-size:20px;color:var(--gold);flex:1}
+.sh-h p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.items{flex:1;overflow:auto;padding:10px 12px;margin:0;list-style:none}
+.it{display:flex;align-items:center;gap:6px;padding:4px 0}
+.it .no{width:20px;text-align:right;color:var(--mute);font-size:13px}
+.dot{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);flex:none;padding:0}
+.dot.w{background:var(--w)}.dot.r{background:var(--r)}.dot.g{background:var(--g)}.dot.b{background:var(--b)}.dot.o{background:var(--o)}
+.it input[type=text]{flex:1;height:40px;border:1px solid transparent;border-radius:7px;background:transparent;padding:0 8px;font-size:16px}
+.it input[type=text]:hover,.it input[type=text]:focus{border-color:var(--line);background:var(--bg)}
+.it input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold)}
+.mini{width:32px;height:36px;border:0;background:none;color:var(--mute);border-radius:6px;font-size:15px}
+.mini:hover{background:var(--bg);color:var(--ink)}
+.add{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.add input{flex:1;height:44px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 12px;font-size:16px}
+.palette{display:flex;gap:8px;padding:10px 14px 0;align-items:center;font-size:13px;color:var(--mute)}
+.palette .dot[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:2px}
+.empty{color:var(--mute);font-size:14px;padding:18px 8px}
+.undo{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;display:none;gap:12px;align-items:center;font-size:14px}
+.undo.on{display:flex}.undo button{background:none;border:0;color:var(--gold);font-weight:700}
+</style>
+<div class="veil" id="veil"></div>
+<aside class="sheet" id="sheet" aria-hidden="true" aria-labelledby="shTitle">
+  <div class="sh-h"><div style="flex:1"><h2 id="shTitle"></h2><p id="shSub"></p></div>
+    <button class="btn icon" id="close" aria-label="關閉">×</button></div>
+  <ol class="items" id="items"></ol>
+  <div class="palette" id="palette">新事項顏色</div>
+  <form class="add" id="addForm"><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項"><button class="btn" type="submit">新增</button></form>
+</aside>
+<div class="undo" id="undo"><span>已刪除一項</span><button id="undoBtn">復原</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const COLORS=[["w","白"],["r","紅"],["g","綠"],["b","藍"],["o","橙"]];
+const WD="一二三四五六日";
+const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const fromKey=k=>{const [y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d)};
+
+/* 農曆 */
+const lf=new Intl.DateTimeFormat("zh-TW-u-ca-chinese",{month:"long",day:"numeric"});
+const LM={"正月":1,"二月":2,"三月":3,"四月":4,"五月":5,"六月":6,"七月":7,"八月":8,"九月":9,"十月":10,"冬月":11,"十一月":11,"臘月":12,"十二月":12};
+const MN=["","正月","二月","三月","四月","五月","六月","七月","八月","九月","十月","十一月","十二月"];
+const DN=n=>n===10?"初十":n===20?"二十":n===30?"三十":["初","十","廿"][Math.floor((n-1)/10)]+"一二三四五六七八九十"[(n-1)%10];
+function lunar(d){try{const p=lf.formatToParts(d);let m=p.find(x=>x.type==="month").value,leap=m.startsWith("閏");if(leap)m=m.slice(1);
+  const mo=LM[m]||0,dy=parseInt(p.find(x=>x.type==="day").value,10);return{mo,dy,leap,mName:(leap?"閏":"")+MN[mo],dName:DN(dy)}}catch(e){return null}}
+
+/* 節氣（天文計算，台灣時間） */
+const TN="小寒大寒立春雨水驚蟄春分清明穀雨立夏小滿芒種夏至小暑大暑立秋處暑白露秋分寒露霜降立冬小雪大雪冬至".match(/../g);
+function sunLon(ms){const T=(ms/864e5+2440587.5-2451545)/36525,r=Math.PI/180,M=(357.52911+35999.05029*T)*r;
+  const C=(1.914602-0.004817*T)*Math.sin(M)+0.019993*Math.sin(2*M)+0.000289*Math.sin(3*M),om=(125.04-1934.136*T)*r;
+  return((280.46646+36000.76983*T+C-0.00569-0.00478*Math.sin(om))%360+360)%360}
+const termCache={};
+function terms(y){if(termCache[y])return termCache[y];const out={};let prev=sunLon(Date.UTC(y,0,1)-288e5);
+  for(let d=1;d<=366;d++){const ms=Date.UTC(y,0,1+d)-288e5,cur=sunLon(ms);
+    if(Math.floor(prev/15)!==Math.floor(cur/15)){const k=Math.floor(cur/15)%24;out[key(new Date(y,0,d))]=TN[((k-19)%24+24)%24]}prev=cur}
+  return termCache[y]=out}
+
+/* 節日（台灣常用） */
+const SOLAR={"1-1":"元旦","2-14":"情人節","2-28":"和平紀念日","3-8":"婦女節","4-4":"兒童節","5-1":"勞動節","8-8":"父親節","9-28":"教師節","10-10":"國慶日","10-25":"光復節","10-31":"萬聖節","12-24":"平安夜","12-25":"聖誕節"};
+const LUNAR={"1-1":"春節","1-15":"元宵節","5-5":"端午節","7-7":"七夕","7-15":"中元節","8-15":"中秋節","9-9":"重陽節","12-8":"臘八"};
+function fest(d,l){const m=d.getMonth()+1,dd=d.getDate();
+  if(m===5&&d.getDay()===0&&dd>7&&dd<=14)return"母親節";
+  if(l&&!l.leap&&LUNAR[l.mo+"-"+l.dy])return LUNAR[l.mo+"-"+l.dy];
+  const t=new Date(d);t.setDate(dd+1);const ln=lunar(t);if(ln&&ln.mo===1&&ln.dy===1&&!ln.leap)return"除夕";
+  return SOLAR[m+"-"+dd]||""}
+const isoWeek=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);
+  return Math.ceil(((t-Date.UTC(t.getUTCFullYear(),0,1))/864e5+1)/7)};
+
+/* 資料：存在 pCloud（經過你自己的 Google Apps Script），內容先在這台裝置上加密 */
+const API="https://script.google.com/macros/s/AKfycbxP8y-8y_RuWTO2AR5nHKDhxxByAx5qZyJYGDegup7FrtKoHjy6kAkK9CtqxY-KIqxZ/exec";
+const PCLOUD_CLIENT_ID=""; /* pCloud 審核通過後填入，「連接 pCloud」按鈕才會出現 */
+let data={},view=new Date(),openKey=null,newColor="w",lastDeleted=null;
+view=new Date(view.getFullYear(),view.getMonth(),1);
+let cred=null,version=0,dirty=new Set(),saving=false,saveTimer=null,lastSync=0;
+const CK="annie-cal-cred",DK="annie-cal-cache";
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const hex=u=>[...new Uint8Array(u)].map(x=>x.toString(16).padStart(2,"0")).join("");
+async function derive(pw,salt){const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:unb64(salt),iterations:200000},base,512);
+  return{salt,raw:b64(bits.slice(0,32)),auth:hex(bits.slice(32))}}
+const aesKey=c=>crypto.subtle.importKey("raw",unb64(c.raw),"AES-GCM",false,["encrypt","decrypt"]);
+async function enc(obj){const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},await aesKey(cred),new TextEncoder().encode(JSON.stringify(obj)));
+  return JSON.stringify({v:1,iv:b64(iv),ct:b64(ct)})}
+async function dec(blob){if(!blob)return{};const o=JSON.parse(blob);
+  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(o.iv)},await aesKey(cred),unb64(o.ct));
+  const d=JSON.parse(new TextDecoder().decode(pt));return d&&typeof d==="object"?d:{}}
+async function api(fn,extra){const r=await fetch(API,{method:"POST",body:JSON.stringify({fn,auth:cred&&cred.auth,...extra})});
+  const j=await r.json();if(!j.ok){const e=new Error(j.error||"error");e.data=j.data;e.detail=j.detail;throw e}return j.data}
+function setStatus(t){$("status").textContent=t}
+const hm=d=>String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+function synced(){lastSync=Date.now();setStatus("已同步 "+hm(new Date())+(hello&&hello.storage==="pcloud"?" · pCloud":" · 雲端硬碟"))}
+async function cacheLocal(){if(store.get(CK))store.set(DK,JSON.stringify({version,blob:await enc(data),dirty:[...dirty]}))}
+function persist(k){dirty.add(k);cacheLocal();clearTimeout(saveTimer);setStatus("儲存中…");saveTimer=setTimeout(save,700)}
+async function save(){if(saving){clearTimeout(saveTimer);saveTimer=setTimeout(save,500);return}
+  if(!dirty.size)return;saving=true;const sending=new Set(dirty);
+  try{for(let tries=0;tries<4;tries++){
+      try{const r=await api("save",{base:version,blob:await enc(data)});version=r.version;for(const k of sending)dirty.delete(k);synced();break}
+      catch(e){if(e.message!=="conflict")throw e;
+        const remote=await dec(e.data.blob);for(const k of dirty){if(data[k]&&data[k].length)remote[k]=data[k];else delete remote[k]}
+        data=remote;version=e.data.version;render();if(openKey)renderItems()}}}
+  catch(e){setStatus(e.message==="wrong_password"?"密碼已變更，請重新登入":"暫時沒網路，恢復後會自動存")}
+  finally{saving=false;cacheLocal();if(dirty.size){clearTimeout(saveTimer);saveTimer=setTimeout(save,8000)}}}
+async function pull(){const r=await api("load");const remote=await dec(r.blob);
+  for(const k of dirty){if(data[k]&&data[k].length)remote[k]=data[k];else delete remote[k]}
+  data=remote;version=r.version;render();if(openKey)renderItems();synced();cacheLocal();if(dirty.size)save()}
+async function tick(){if(!cred||document.hidden||saving)return;
+  try{const r=await api("ping");if(r.version!==version&&!dirty.size)await pull();else if(dirty.size)save();else synced()}
+  catch(e){if(e.message==="wrong_password"){lockOut("密碼已變更，請重新輸入")}else setStatus("暫時沒網路，"+(lastSync?"上次同步 "+hm(new Date(lastSync)):"恢復後會自動同步"))}}
+
+/* 月曆 */
+function render(){
+  const y=view.getFullYear(),m=view.getMonth(),now=new Date(),tk=key(now),lt=lunar(now);
+  $("title").innerHTML=esc(`${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 星期${WD[(now.getDay()+6)%7]}`)+(lt?`<small>農曆${esc(lt.mName+lt.dName)}</small>`:"");
+  $("monthName").textContent=`${y}年 ${m+1}月`;
+  const q=$("q").value.trim().toLowerCase();
+  const start=new Date(y,m,1);start.setDate(1-((start.getDay()+6)%7));
+  const end=new Date(y,m+1,0);const days=Math.round((end-start)/864e5)+1;const weeks=Math.ceil(days/7);
+  let h='<div></div>'+[...WD].map(w=>`<div class="dow">星期${w}</div>`).join("");
+  for(let w=0;w<weeks;w++){const d0=new Date(start);d0.setDate(start.getDate()+w*7);
+    h+=`<div class="wk">${isoWeek(d0)}</div>`;
+    for(let i=0;i<7;i++){const d=new Date(d0);d.setDate(d0.getDate()+i);const k=key(d),l=lunar(d);
+      const tm=terms(d.getFullYear())[k],fs=fest(d,l);
+      let sub=fs?`<span class="fest">${esc(fs)}</span>`:tm?`<span class="term">${esc(tm)}</span>`:l?`<span>${esc(l.dy===1?l.mName:l.dName)}</span>`:"";
+      if(fs&&tm)sub+=`<span class="term">${esc(tm)}</span>`;
+      const items=(data[k]||[]).map((it,j)=>{const hit=!q||it.t.toLowerCase().includes(q);
+        return`<li class="c-${esc(it.c||"w")}${it.d?" done":""}${hit?"":" dim"}">${j+1}. ${esc(it.t)}</li>`}).join("");
+      h+=`<div class="day${d.getMonth()!==m?" out":""}${k===tk?" today":""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
+        <div class="dn"><b>${d.getDate()}</b>${sub}</div>${items?`<ol>${items}</ol>`:""}</div>`}}
+  $("grid").innerHTML=h;
+  if(q){let n=0;for(const k in data)for(const it of data[k])if(it.t.toLowerCase().includes(q))n++;$("hint").textContent=`找到 ${n} 筆含「${$("q").value.trim()}」的事項（本月以外的請換月查看）`}
+  else $("hint").textContent="點任一天就能新增或修改事項 · 鍵盤 ← → 換月";
+}
+
+/* 編輯單日 */
+function openDay(k){openKey=k;const d=fromKey(k),l=lunar(d),tm=terms(d.getFullYear())[k],fs=fest(d,l);
+  $("shTitle").textContent=`${d.getMonth()+1}月${d.getDate()}日 星期${WD[(d.getDay()+6)%7]}`;
+  $("shSub").textContent=[l?`農曆${l.mName}${l.dName}`:"",fs,tm].filter(Boolean).join(" · ");
+  renderItems();$("sheet").classList.add("on");$("veil").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
+  setTimeout(()=>$("addInput").focus(),60)}
+function closeDay(){openKey=null;$("sheet").classList.remove("on");$("veil").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");render()}
+function renderItems(){const list=data[openKey]||[];
+  $("items").innerHTML=list.length?list.map((it,i)=>`<li class="it" data-i="${i}">
+    <span class="no">${i+1}.</span>
+    <button class="dot ${esc(it.c||"w")}" data-act="color" aria-label="換顏色"></button>
+    <input type="text" value="${esc(it.t)}" class="c-${esc(it.c||"w")}" data-act="text" aria-label="事項 ${i+1}">
+    <input type="checkbox" data-act="done" ${it.d?"checked":""} aria-label="完成">
+    <button class="mini" data-act="up" aria-label="上移">↑</button>
+    <button class="mini" data-act="down" aria-label="下移">↓</button>
+    <button class="mini" data-act="del" aria-label="刪除">✕</button></li>`).join(""):`<li class="empty">這天還沒有事項，從下面輸入第一筆。</li>`}
+function mutate(fn){const list=(data[openKey]||[]).slice();fn(list);if(list.length)data[openKey]=list;else delete data[openKey];persist(openKey);renderItems();render()}
+
+$("palette").insertAdjacentHTML("beforeend",COLORS.map(([c,n])=>`<button class="dot ${c}" data-c="${c}" aria-label="${n}色" aria-pressed="${c==="w"}"></button>`).join(""));
+$("palette").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;newColor=b.dataset.c;
+  for(const x of $("palette").querySelectorAll("[data-c]"))x.setAttribute("aria-pressed",x===b)});
+$("addForm").addEventListener("submit",e=>{e.preventDefault();const t=$("addInput").value.trim();if(!t||!openKey)return;
+  mutate(l=>l.push({t,c:newColor,d:false}));$("addInput").value="";$("addInput").focus()});
+$("items").addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;const i=+b.closest(".it").dataset.i,a=b.dataset.act;
+  if(a==="color")mutate(l=>{const n=COLORS.findIndex(c=>c[0]===(l[i].c||"w"));l[i]={...l[i],c:COLORS[(n+1)%COLORS.length][0]}});
+  if(a==="up"&&i>0)mutate(l=>{[l[i-1],l[i]]=[l[i],l[i-1]]});
+  if(a==="down")mutate(l=>{if(i<l.length-1)[l[i+1],l[i]]=[l[i],l[i+1]]});
+  if(a==="del"){lastDeleted={k:openKey,i,it:data[openKey][i]};mutate(l=>l.splice(i,1));showUndo()}});
+$("items").addEventListener("change",e=>{const b=e.target;const li=b.closest(".it");if(!li)return;const i=+li.dataset.i;
+  if(b.dataset.act==="done")mutate(l=>{l[i]={...l[i],d:b.checked}});
+  if(b.dataset.act==="text"){const t=b.value.trim();if(t)mutate(l=>{l[i]={...l[i],t}});else{lastDeleted={k:openKey,i,it:data[openKey][i]};mutate(l=>l.splice(i,1));showUndo()}}});
+$("items").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset.act==="text")e.target.blur()});
+let undoTimer;function showUndo(){$("undo").classList.add("on");clearTimeout(undoTimer);undoTimer=setTimeout(()=>$("undo").classList.remove("on"),6000)}
+$("undoBtn").addEventListener("click",()=>{if(!lastDeleted)return;const {k,i,it}=lastDeleted;const l=(data[k]||[]).slice();l.splice(i,0,it);data[k]=l;persist(k);
+  lastDeleted=null;$("undo").classList.remove("on");if(openKey===k)renderItems();render()});
+
+$("grid").addEventListener("click",e=>{const d=e.target.closest(".day");if(d)openDay(d.dataset.k)});
+$("grid").addEventListener("keydown",e=>{const d=e.target.closest(".day");if(d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openDay(d.dataset.k)}});
+$("close").addEventListener("click",closeDay);$("veil").addEventListener("click",closeDay);
+const shift=n=>{view=new Date(view.getFullYear(),view.getMonth()+n,1);render()};
+$("prev").addEventListener("click",()=>shift(-1));$("next").addEventListener("click",()=>shift(1));
+$("todayBtn").addEventListener("click",()=>{const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);render()});
+$("q").addEventListener("input",render);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&openKey){closeDay();return}
+  if(openKey||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+  if(e.key==="ArrowLeft")shift(-1);if(e.key==="ArrowRight")shift(1)});
+let lastDay=key(new Date());setInterval(()=>{if(key(new Date())!==lastDay){lastDay=key(new Date());if(!openKey)render()}},60000);
+
+/* 登入 */
+let hello=null,setupMode=false;
+function lockOut(msg){cred=null;store.del(CK);store.del(DK);data={};version=0;dirty.clear();render();
+  $("gate").classList.remove("off");$("pw").value="";$("pw2").value="";$("gerr").textContent=msg||"";showGate()}
+function showGate(){setupMode=hello&&!hello.ready;
+  $("gmsg").textContent=!hello?"連不上後台，請確認網路後重新整理":setupMode?"第一次使用：請設定一組只有你知道的密碼（至少 8 個字）。忘記密碼就打不開資料，請記好。":"請輸入密碼";
+  $("pw2").style.display=setupMode?"block":"none";$("gobtn").textContent=setupMode?"設定密碼並開始使用":"打開";
+  setTimeout(()=>$("pw").focus(),50)}
+async function connectPcloud(){const t=sessionStorage.getItem("pc-token"),h=sessionStorage.getItem("pc-host");if(!t||!cred)return;
+  sessionStorage.removeItem("pc-token");sessionStorage.removeItem("pc-host");setStatus("正在把資料搬到 pCloud…");
+  try{await api("setPcloud",{token:t,host:h});hello.storage="pcloud";synced()}catch(e){setStatus("連接 pCloud 失敗："+(e.detail||e.message))}}
+function showPcloudBtn(){const b=$("pcloudBtn");b.style.display=PCLOUD_CLIENT_ID&&hello&&hello.storage!=="pcloud"?"inline-block":"none"}
+$("pcloudBtn").addEventListener("click",()=>{location.href="https://my.pcloud.com/oauth2/authorize?client_id="+encodeURIComponent(PCLOUD_CLIENT_ID)+"&response_type=token&redirect_uri="+encodeURIComponent(location.origin+location.pathname)});
+async function enter(){$("gate").classList.add("off");render();await pull();await connectPcloud();showPcloudBtn();window.annieImport=async obj=>{let n=0;
+  for(const k in obj){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!Array.isArray(obj[k]))continue;
+    data[k]=obj[k].filter(x=>x&&typeof x.t==="string").map(x=>({t:x.t,c:/^[wrgbo]$/.test(x.c)?x.c:"w",d:!!x.d}));dirty.add(k);n++}
+  render();await save();return n}}
+$("gform").addEventListener("submit",async e=>{e.preventDefault();$("gerr").textContent="";const pw=$("pw").value;
+  if(!hello){location.reload();return}
+  if(setupMode){if(pw.length<8){$("gerr").textContent="密碼至少要 8 個字";return}
+    if(pw!==$("pw2").value){$("gerr").textContent="兩次輸入的密碼不一樣";return}}
+  else if(!pw){$("gerr").textContent="請輸入密碼";return}
+  $("gobtn").disabled=true;$("gobtn").textContent="處理中…";
+  try{if(setupMode){const salt=b64(crypto.getRandomValues(new Uint8Array(16)));cred=await derive(pw,salt);
+      const r=await api("setup",{salt,auth:cred.auth,blob:await enc({})});version=r.version}
+    else{cred=await derive(pw,hello.salt);await api("ping")}
+    if($("remember").checked)store.set(CK,JSON.stringify(cred));await enter()}
+  catch(err){cred=null;$("gerr").textContent=err.message==="wrong_password"?"密碼不對，請再試一次":err.message==="server"?"後台出錯："+(err.detail||""):"連線失敗，請稍後再試"}
+  finally{$("gobtn").disabled=false;showGate()}});
+$("lock").addEventListener("click",()=>lockOut("已鎖定"));
+
+(async()=>{
+  if(location.hash.includes("access_token=")){const q=new URLSearchParams(location.hash.slice(1));
+    try{sessionStorage.setItem("pc-token",q.get("access_token")||"");sessionStorage.setItem("pc-host",q.get("hostname")||"api.pcloud.com")}catch(e){}
+    history.replaceState(null,"",location.pathname)}
+  render();
+  if(API.includes("__API")){$("gmsg").textContent="後台網址還沒設定";return}
+  const saved=store.get(CK);
+  if(saved){try{cred=JSON.parse(saved);const c=JSON.parse(store.get(DK)||"null");
+      if(c){data=await dec(c.blob);version=c.version;dirty=new Set(c.dirty||[])}
+      $("gate").classList.add("off");render();setStatus("同步中…")}catch(e){cred=null}}
+  try{hello=await api("hello")}catch(e){hello=null}
+  if(cred){try{await enter()}catch(e){if(e.message==="wrong_password")lockOut("密碼已變更，請重新輸入");else setStatus("暫時沒網路，先顯示這台裝置上的資料")}}
+  else showGate()})();
+setInterval(tick,15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
+window.addEventListener("online",tick);
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>
