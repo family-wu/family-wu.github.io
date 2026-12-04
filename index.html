@@ -111,11 +111,24 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
 .view-img{flex:1;display:grid;place-items:center;padding:12px;min-height:0}
 .view-img img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
 .view-img iframe{width:100%;height:100%;border:0;border-radius:8px;background:#000}
-.view-info{background:var(--paper);color:var(--ink);padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
-.view-info p{margin:0 0 10px;font-size:1.05rem}
+.view-info{background:var(--paper);color:var(--ink);padding:12px 14px calc(14px + env(safe-area-inset-bottom));max-height:62vh;overflow-y:auto;border-radius:18px 18px 0 0}
+.view-info p{margin:0 0 6px;font-size:1rem}.view-info p:empty{display:none}
 .view-info .when{font-weight:900;font-size:1.15rem;margin:0}
-.nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-.nav .btn{width:100%;padding:8px 4px}
+.vtop{display:flex;align-items:center;justify-content:space-between;padding:8px 12px}
+.vtb{font:inherit;font-weight:900;font-size:1.05rem;color:#fff;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.5);border-radius:999px;padding:8px 18px;min-height:48px;cursor:pointer}
+#vcount{font-weight:900;font-size:1.05rem;opacity:.9}
+.vstage{position:relative;flex:1;min-height:0;display:flex}
+.vstage .view-img{position:absolute;inset:0;padding:6px}
+.vstage .view-img img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;border-radius:0}
+.vstage .view-img{overflow:hidden}
+#viewer{background:#1c1311}
+.varr{position:absolute;top:50%;transform:translateY(-50%);width:58px;height:58px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:44px;line-height:52px;cursor:pointer;padding:0}
+.varr.l{left:6px}.varr.r{right:6px}.varr:disabled{display:none}
+.vtog{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.vtog .btn{width:100%;min-height:52px;font-size:1rem;padding:6px 4px}
+.vtog .btn[aria-expanded=true]{background:#ffe3d6;border-color:var(--coral)}
+#vcmt:not([hidden]){margin:10px 0 0}
+#viewer.full .view-info,#viewer.full .vtop,#viewer.full .varr{display:none}
 .extra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
 .extra .btn{min-height:52px;font-size:.9rem;padding:6px 4px}
 .cmts{margin:0 0 10px}.lrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.likeb{min-height:46px;padding:6px 16px;font-size:1rem}.likeb[aria-pressed=true]{background:#ffe3d6;border-color:var(--coral)}.lrow small{color:var(--soft);font-size:.85rem}
@@ -278,18 +291,16 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
 <input type="file" id="file" accept="image/*,video/*" multiple hidden>
 
 <div class="layer" id="viewer" role="dialog" aria-modal="true" aria-label="看照片">
-  <div class="view-img" id="vbox"></div>
-  <div class="view-info">
+  <div class="vtop"><button class="vtb" id="vclose">✕ 回相簿</button><span id="vcount"></span></div>
+  <div class="vstage"><div class="view-img" id="vbox"></div>
+    <button class="varr l" id="vprev" aria-label="上一張">‹</button><button class="varr r" id="vnext" aria-label="下一張">›</button></div>
+  <div class="view-info" id="vinfo">
     <p class="when" id="vwhen"></p>
     <p id="vcap"></p>
     <p class="ppl" id="vppl"></p>
-    <div class="cmts" id="vcmt"></div>
-    <div class="nav">
-      <button class="btn" id="vprev">上一張</button>
-      <button class="btn main" id="vclose">回相簿</button>
-      <button class="btn" id="vnext">下一張</button>
-    </div>
-    <div class="extra">
+    <div class="vtog"><button class="btn" id="vtc" aria-expanded="false">💬 讚・留言</button><button class="btn" id="vtm" aria-expanded="false">⋯ 更多功能</button></div>
+    <div class="cmts" id="vcmt" hidden></div>
+    <div class="extra" id="vext" hidden>
       <a class="btn" id="vdown" target="_blank" rel="noopener">下載</a>
       <button class="btn" id="vedit">修改</button>
       <button class="btn" id="vdel">刪除</button>
@@ -503,8 +514,12 @@ function show(i){var p=list[i];if(!p){closeV();return}cur=i;
   $('vcap').textContent=(p.caption||'')+(p.by?'（'+p.by+' 放的）':'');
   showPeople(p);showComments(p);$('vface').hidden=p.kind==='video';
   $('vprev').disabled=i===0;$('vnext').disabled=i===list.length-1;
+  $('vcount').textContent=(i+1)+' / '+list.length;
   $('viewer').classList.add('on');document.body.style.overflow='hidden'}
-function closeV(){$('viewer').classList.remove('on');$('vbox').innerHTML='';document.body.style.overflow='';cur=-1}
+function vtoggle(btn,box){box.hidden=!box.hidden;btn.setAttribute('aria-expanded',!box.hidden);if(!box.hidden)setTimeout(function(){box.scrollIntoView({block:'nearest',behavior:'smooth'})},50)}
+$('vtc').onclick=function(){vtoggle(this,$('vcmt'))};$('vtm').onclick=function(){vtoggle(this,$('vext'))};
+$('vbox').addEventListener('click',function(e){if(e.target.tagName==='IMG')$('viewer').classList.toggle('full')});
+function closeV(){$('viewer').classList.remove('on','full');$('vbox').innerHTML='';document.body.style.overflow='';cur=-1}
 $('jump').addEventListener('click',function(e){var b=e.target.closest('[data-ym]');if(!b)return;var t=document.getElementById('m'+b.dataset.ym);if(t)t.scrollIntoView({behavior:'smooth'})});
 $('album').addEventListener('click',function(e){var b=e.target.closest('.ph');if(b)show(+b.dataset.i)});
 $('vprev').onclick=function(){show(cur-1)};$('vnext').onclick=function(){show(cur+1)};$('vclose').onclick=closeV;
@@ -658,7 +673,8 @@ function showComments(p){var cs=(D.comments||[]).filter(function(c){return c.p==
   var h='<div class="lrow"><button class="btn likeb" id="vlike" aria-pressed="'+mine+'">'+(mine?'❤️':'🤍')+' 讚'+(likes.length?' '+likes.length:'')+'</button>'+(likes.length?'<small>'+esc(likes.map(function(l){return l.by}).join('、'))+'</small>':'')+'</div>';
   if(notes.length)h+='<div class="clist">'+notes.map(function(c){return'<div class="cm"><b>'+esc(c.by||'家人')+'</b>'+esc(c.text)+'<small>'+esc(new Date(c.at).toLocaleDateString('zh-TW'))+(c.by===me()?' <button data-dc="'+esc(c.id)+'">刪除</button>':'')+'</small></div>'}).join('')+'</div>';
   h+='<div class="crow"><input id="vcin" maxlength="300" placeholder="💬 寫一句話…" enterkeyhint="send"><button class="btn main" id="vcsend">送出</button></div>';
-  $('vcmt').innerHTML=h}
+  $('vcmt').innerHTML=h;
+  $('vtc').textContent='💬 讚・留言'+(likes.length||notes.length?'（'+(likes.length?'❤️'+likes.length:'')+(likes.length&&notes.length?' ':'')+(notes.length?'💬'+notes.length:'')+'）':'')}
 function sendComment(){var p=list[cur],t=($('vcin').value||'').trim();if(!p||!t)return;$('vcsend').disabled=true;
   whoAmI(function(who){api('addComment',p.id,t,who).then(function(r){D.comments=D.comments||[];D.comments.push({id:r.id,p:p.id,text:t,by:r.by||who,at:Date.now()});showComments(p)},function(e){$('vcsend').disabled=false;if(e.code!=='auth')done('沒有送出成功，請再試一次')})})}
 $('vcmt').addEventListener('click',function(e){var p=list[cur];if(!p)return;var b;
