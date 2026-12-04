@@ -120,7 +120,9 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
 .vstage{position:relative;flex:1;min-height:0;display:flex}
 .vstage .view-img{position:absolute;inset:0;padding:6px}
 .vstage .view-img img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;border-radius:0}
-.vstage .view-img{overflow:hidden}
+.vstage .view-img{overflow:hidden;display:block}
+.vstage .view-img img,.vstage .view-img video,.vstage .view-img iframe{display:block}
+.vstage .view-img video{width:100%;height:100%;object-fit:contain;background:#000}
 #viewer{background:#1c1311}
 .varr{position:absolute;top:50%;transform:translateY(-50%);width:58px;height:58px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:44px;line-height:52px;cursor:pointer;padding:0}
 .varr.l{left:6px}.varr.r{right:6px}.varr:disabled{display:none}
