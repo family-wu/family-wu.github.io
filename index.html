@@ -94,6 +94,13 @@ main{padding:10px 14px 30px;max-width:1000px;margin:0 auto}
 #home .top .age{display:none}#home .tools{gap:8px;flex-wrap:nowrap;justify-content:center}#home .tools .btn{font-size:.85rem;padding:6px 12px;min-height:46px;white-space:nowrap}
 .hjump{margin:0 -14px 4px}
 @media(max-width:520px){.albums{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.al{border-radius:16px}.al .t{padding:8px 10px 10px}.al b{font-size:1.05rem;line-height:1.3}.al span{font-size:.75rem;line-height:1.4;display:block;margin-top:2px}#albums>.add-al{min-height:52px;font-size:1rem}.mh{margin:10px 0 -2px;font-size:1.1em}}
+.capb{font:700 .95rem "Noto Sans TC",sans-serif;border:2px dashed var(--line);background:#fffaf6;color:var(--soft);border-radius:12px;padding:8px 14px;min-height:46px;margin:0 0 8px;cursor:pointer;width:100%;text-align:left}
+.memo{background:#fff4e3;border-radius:18px;padding:12px 12px 4px;margin:12px 0 4px}.memo h2{margin:0 0 8px;font-size:1.15rem}.memo h2 small{font-size:.75em;color:var(--soft);font-weight:400}
+.mstrip{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}.mstrip::-webkit-scrollbar{display:none}
+.mstrip button{flex:none;width:110px;padding:0;border:0;background:var(--paper);border-radius:12px;overflow:hidden;cursor:pointer;font:inherit;color:inherit;box-shadow:0 3px 10px rgba(80,40,30,.12)}
+.mstrip img{display:block;width:110px;height:110px;object-fit:cover;background:var(--sky)}.mstrip span{display:block;font-size:.75rem;padding:4px 6px;color:var(--soft)}
+.favb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;font:900 1.05rem "Noto Sans TC",sans-serif;min-height:54px;border-radius:14px;border:3px solid #f3b6c3;background:#fff0f3;color:#9b2340;margin:10px 0 0;cursor:pointer}
+.colprev{display:block;width:100%;border-radius:12px;margin:8px 0 12px}
 .pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,170px),1fr));gap:12px}
 .pcard{display:block;width:100%;padding:0;border:0;background:var(--paper);border-radius:18px;overflow:hidden;box-shadow:0 4px 14px rgba(80,40,30,.12);cursor:pointer;text-align:center;color:inherit;font:inherit}
 .pcard img,.pcard i{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--sky);font-style:normal;font-size:3rem;line-height:1;display:grid;place-items:center}
@@ -269,7 +276,7 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
     <div class="tools"><button class="btn" data-big>字放大</button><button class="btn" data-reload>重新整理</button><button class="btn" id="logoutBtn"><span data-me>登出</span></button></div>
     <div class="install" id="installBox" hidden></div>
   </header>
-  <main><div class="srch"><input id="q" type="search" placeholder="🔍 搜尋：人名、日期" enterkeyhint="search"><button id="qx" hidden>清除</button><button class="calmini" id="calBtn">📅 行事曆</button></div><div class="sres" id="sres" hidden></div><div id="people"></div><nav class="jump hjump" id="hjump" aria-label="跳到月份" hidden></nav><div class="albums" id="albums"><p class="empty">相簿載入中，請稍等…</p></div></main>
+  <main><div class="srch"><input id="q" type="search" placeholder="🔍 搜尋" enterkeyhint="search"><button id="qx" hidden>清除</button><button class="calmini" id="calBtn">📅 行事曆</button></div><div class="sres" id="sres" hidden></div><div id="memo"></div><div id="people"></div><nav class="jump hjump" id="hjump" aria-label="跳到月份" hidden></nav><div class="albums" id="albums"><p class="empty">相簿載入中，請稍等…</p></div></main>
 </section>
 
 <!-- 單本相簿 -->
@@ -325,6 +332,7 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
   <div class="view-info" id="vinfo">
     <p class="when" id="vwhen"></p>
     <p id="vcap"></p>
+    <button class="capb" id="vcapb">✏️ 寫一句說明</button>
     <p class="ppl" id="vppl"></p>
     <div class="vtog"><button class="btn" id="vtc" aria-expanded="false">💬 讚・留言</button><button class="btn" id="vtm" aria-expanded="false">⋯ 更多功能</button></div>
     <div class="cmts" id="vcmt" hidden></div>
@@ -333,6 +341,7 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
       <button class="btn" id="vedit">修改</button>
       <button class="btn" id="vdel">刪除</button>
       <button class="btn" id="vppl2">👥 標人名</button>
+      <button class="btn" id="vcol">🧩 拼貼圖</button>
       <button class="btn" id="vface">🔍 認人臉</button>
     </div>
   </div>
@@ -451,8 +460,18 @@ function renderHome(){
   var cnt={},cov={};D.photos.forEach(function(p){(p.people||[]).forEach(function(n){cnt[n]=(cnt[n]||0)+1;if(p.kind!=='video'&&(!cov[n]||(p.taken||'')>(cov[n].taken||'')))cov[n]=p})});
   var ns=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]});
   $('people').innerHTML=ns.length?'<h2 class="sect">👥 家人<small style="font-size:.7em;color:var(--soft);font-weight:400">（左右滑）</small></h2><div class="pcards prow">'+ns.map(function(n){return'<button class="pcard" data-pn="'+esc(n)+'">'+(cov[n]?'<img loading="lazy" alt="" src="'+pthumb(cov[n],400)+'">':'<i>👤</i>')+'<b>'+esc(n)+'</b><span>'+cnt[n]+' 張</span></button>'}).join('')+'</div><h2 class="sect">📚 相簿</h2>':'';
+  var md=day().slice(5),yr=day().slice(0,4),mem=D.photos.filter(function(p){return p.kind!=='video'&&p.taken&&p.taken.slice(5)===md&&p.taken.slice(0,4)<yr}),mt='去年今天';
+  if(!mem.length){var near=function(t){var a=new Date(yr+t.slice(4)+'T00:00:00'),b=new Date(day()+'T00:00:00');return Math.abs(a-b)<=3*864e5};mem=D.photos.filter(function(p){return p.kind!=='video'&&p.taken&&p.taken.slice(0,4)<yr&&near(p.taken)});mt='以前的這幾天'}
+  mem.sort(function(a,b){return(b.taken||'').localeCompare(a.taken||'')});
+  var fav=favList().length;
+  $('memo').innerHTML=(mem.length?'<div class="memo"><h2>📅 '+mt+'<small>（點照片看）</small></h2><div class="mstrip">'+mem.slice(0,20).map(function(p){return'<button data-sp="'+esc(p.id)+'" data-sa="'+esc(p.album)+'"><img loading="lazy" alt="" src="'+pthumb(p,300)+'"><span>'+(+yr-+p.taken.slice(0,4))+' 年前</span></button>'}).join('')+'</div></div>':'')+
+    '<button class="favb" id="favGo">❤️ 我的收藏'+(fav?'（'+fav+' 張）':'')+'</button>';
   doSearch();
+  setTimeout(autoFaces,4000);
 }
+function favList(){var mine={};(D.comments||[]).forEach(function(c){if(c.like&&c.by===me())mine[c.p]=1});return D.photos.filter(function(p){return mine[p.id]})}
+$('memo').addEventListener('click',function(e){var b=e.target.closest('[data-sp]');if(b){openAfter=b.dataset.sp;location.hash='album-'+b.dataset.sa;return}
+  if(e.target.closest('#favGo')){if(!favList().length){done('還沒有收藏的照片。看照片時按「💬 讚・留言」裡的「讚」，就會收進這裡。');return}location.hash='fav'}});
 /* ---------- 搜尋 ---------- */
 var openAfter=null;
 function doSearch(){var q=($('q').value||'').trim().toLowerCase();$('qx').hidden=!q;
@@ -477,6 +496,7 @@ $('albums').addEventListener('click',function(e){var b=e.target.closest('[data-a
 function route(){if(!store.get('session'))return;
   if(location.hash==='#cal'){A=null;closeV();$('home').hidden=true;$('one').hidden=true;$('calv').hidden=false;loadCal();return}
   $('calv').hidden=true;var pm=/^#person-(.+)$/.exec(location.hash);
+  if(location.hash==='#fav'){A={id:'fav',fav:true,person:'',name:'❤️ 我的收藏',birth:'',folder:''};$('home').hidden=true;$('one').hidden=false;renderAlbum();return}
   if(pm){var pn='';try{pn=decodeURIComponent(pm[1])}catch(e){}A=personAlbum(pn);$('home').hidden=true;$('one').hidden=false;renderAlbum();return}
   var m=/^#album-(.+)$/.exec(location.hash);
   if(m){A=D.albums.filter(function(a){return a.id===m[1]})[0]||null;
@@ -488,14 +508,15 @@ $('backBtn').onclick=function(){if(location.hash)location.hash='';else route()};
 
 function personAlbum(n){var b='';D.albums.forEach(function(a){if(a.birth&&(a.name.replace(/寶寶$/,'').trim()===n||a.name===n))b=a.birth});return{id:'person:'+n,person:n,name:n,birth:b,folder:''}}
 function renderAlbum(){if(!A)return;
-  var P=!!A.person;$('addBtn').hidden=P;$('infoBtn').hidden=P;$('allBtn').hidden=P;$('scanBtn').hidden=P;document.querySelector('#one .wishes').hidden=P;
-  $('aTitle').textContent=(P?'👤 ':'')+A.name;document.title=A.name+'・'+D.title;
+  var P=!!A.person||!!A.fav;$('addBtn').hidden=P;$('infoBtn').hidden=P;$('allBtn').hidden=P;$('scanBtn').hidden=P;document.querySelector('#one .wishes').hidden=P;
+  $('aTitle').textContent=(A.person?'👤 ':'')+A.name;document.title=A.name+'・'+D.title;
   if(A.birth){var days=Math.floor((new Date()-new Date(A.birth))/864e5)+1,m=months(A.birth,new Date());
     $('aAge').innerHTML=days>0?esc(A.name)+'今天出生第 <b>'+days+'</b> 天'+(m>=1?'<br>'+esc(label(m)):''):'還沒出生';}
   else $('aAge').textContent='';
   $('allBtn').href=A.folder;
   $('wTitle').textContent=A.birth?'給'+A.name+'說句話':'留言';
-  list=D.photos.filter(function(p){return P?(p.people||[]).indexOf(A.person)>=0:p.album===A.id}).sort(function(a,b){return(b.taken||'').localeCompare(a.taken||'')||b.at-a.at});
+  var FV=A.fav?favList().map(function(p){return p.id}):null;
+  list=D.photos.filter(function(p){return FV?FV.indexOf(p.id)>=0:P?(p.people||[]).indexOf(A.person)>=0:p.album===A.id}).sort(function(a,b){return(b.taken||'').localeCompare(a.taken||'')||b.at-a.at});
   if(P&&!A.birth)$('aAge').textContent=list.length?'共 '+list.length+' 張照片和影片':'';
   if(!list.length){$('album').innerHTML=P?'<p class="empty">還沒有標了「'+esc(A.person)+'」的照片。<br>打開照片按「標人名」或「認人臉」就會出現在這裡。</p>':'<p class="empty">這本相簿還沒有照片。<br>按上面紅色按鈕「放照片、影片」就可以放第一張。</p>';$('jump').hidden=true;}
   else{
@@ -541,6 +562,7 @@ function show(i){var p=list[i];if(!p){closeV();return}cur=i;
   }
   $('vwhen').textContent=pretty(p.taken)+(A&&A.birth?'・'+label(months(A.birth,p.taken)):'');
   $('vcap').textContent=(p.caption||'')+(p.by?'（'+p.by+' 放的）':'');
+  $('vcapb').textContent=p.caption?'✏️ 改說明':'✏️ 寫一句說明（例如：第一次翻身）';$('vcol').hidden=p.kind==='video';
   showPeople(p);showComments(p);$('vface').hidden=p.kind==='video';
   $('vprev').disabled=i===0;$('vnext').disabled=i===list.length-1;
   $('vcount').textContent=(i+1)+' / '+list.length;
@@ -555,6 +577,36 @@ $('vprev').onclick=function(){show(cur-1)};$('vnext').onclick=function(){show(cu
 var sx=null;$('viewer').addEventListener('touchstart',function(e){sx=e.touches[0].clientX},{passive:true});
 $('viewer').addEventListener('touchend',function(e){if(sx===null)return;var dx=e.changedTouches[0].clientX-sx;sx=null;if(dx>60&&cur>0)show(cur-1);else if(dx<-60&&cur<list.length-1)show(cur+1)});
 document.addEventListener('keydown',function(e){if(cur<0||e.target.matches('input,textarea,select'))return;if(e.key==='Escape')closeV();if(e.key==='ArrowLeft'&&cur>0)show(cur-1);if(e.key==='ArrowRight'&&cur<list.length-1)show(cur+1)});
+
+/* ---------- 寫一句說明 ---------- */
+$('vcapb').onclick=function(){var p=list[cur];if(!p)return;
+  sheet('<h2>✏️ 寫一句說明</h2><textarea id="capT" maxlength="140" placeholder="例如：第一次翻身、阿嬤生日蛋糕" style="width:100%;min-height:110px;font:700 1.1rem \'Noto Sans TC\',sans-serif;padding:12px;border-radius:14px;border:3px solid var(--line)">'+esc(p.caption||'')+'</textarea><div class="row2"><button class="btn" id="sNo">取消</button><button class="btn main" id="sYes">存起來</button></div>');
+  setTimeout(function(){$('capT').focus()},100);$('sNo').onclick=closeSheet;
+  $('sYes').onclick=function(){var c=$('capT').value.trim();this.disabled=true;api('updatePhoto',p.id,c,p.taken,p.album).then(function(){p.caption=c;closeSheet();show(cur);if(A)renderAlbum()},function(e){if(e.code!=='auth')done('沒有存成功，請再試一次')})}};
+/* ---------- 這天拼貼圖 ---------- */
+$('vcol').onclick=function(){var p=list[cur];if(!p)return;var ps=list.filter(function(q){return q.taken===p.taken&&q.kind!=='video'});
+  var k=ps.indexOf(p);if(ps.length>9){var st=Math.max(0,Math.min(k-4,ps.length-9));ps=ps.slice(st,st+9)}
+  sheet('<h2>🧩 '+esc(pretty(p.taken))+' 拼貼圖</h2><p class="msg" id="colMsg">正在拼 '+ps.length+' 張照片，請稍等…</p>');
+  var ims=[];(function next(i){if(i>=ps.length)return draw();$('colMsg').textContent='正在拼第 '+(i+1)+' / '+ps.length+' 張…';photoImg(ps[i]).then(function(im){ims.push(im);next(i+1)},function(){next(i+1)})})(0);
+  function draw(){if(!ims.length){done('照片讀不到，請再試一次');return}
+    var n=ims.length,cols=n===1?1:n<=4?2:3,rows=Math.ceil(n/cols),W=1080,g=8,head=110,cell=Math.floor((W-g*(cols+1))/cols),H=head+rows*(cell+g)+g+50;
+    var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');x.fillStyle='#fff8f2';x.fillRect(0,0,W,H);
+    x.fillStyle='#33231f';x.font='900 52px "Noto Sans TC",sans-serif';x.textAlign='center';x.fillText(pretty(p.taken),W/2,72);
+    ims.forEach(function(im,i){var r=Math.floor(i/cols),cc=i%cols,left=n%cols&&r===rows-1?(W-(n%cols)*(cell+g)+g)/2-g:0;var dx=g+cc*(cell+g)+left,dy=head+r*(cell+g);
+      var s=Math.min(im.width,im.height),sx=(im.width-s)/2,sy=(im.height-s)/2;x.save();x.beginPath();if(x.roundRect)x.roundRect(dx,dy,cell,cell,18);else x.rect(dx,dy,cell,cell);x.clip();x.drawImage(im,sx,sy,s,s,dx,dy,cell,cell);x.restore()});
+    x.fillStyle='#9a7f78';x.font='700 30px "Noto Sans TC",sans-serif';x.fillText('吳家相簿'+(A&&!A.person&&!A.fav?'・'+A.name:''),W/2,H-18);
+    c.toBlob(function(b){var url=URL.createObjectURL(b),f=new File([b],'吳家拼貼_'+p.taken+'.jpg',{type:'image/jpeg'}),can=navigator.canShare&&navigator.canShare({files:[f]});
+      sheet('<h2>🧩 拼好了</h2><img class="colprev" src="'+url+'" alt="拼貼圖">'+(can?'<button class="big-btn" id="colShare" style="margin-bottom:10px">📤 傳到 LINE</button>':'')+(can?'':'<p class="hint" style="margin:0 0 10px">存到手機後，到 LINE 選照片傳出去就可以了</p>')+'<a class="btn" style="display:flex;width:100%;margin-bottom:10px" download="'+esc(f.name)+'" href="'+url+'">⬇️ 存到手機</a><button class="btn" id="sNo" style="width:100%">關閉</button>');
+      $('sNo').onclick=closeSheet;if(can)$('colShare').onclick=function(){navigator.share({files:[f],title:'吳家相簿'}).catch(function(){})}},'image/jpeg',.9)}};
+/* ---------- 自動認人：有人打開相簿時，背景幫新照片認臉（只標很有把握的） ---------- */
+var autoRan=false;
+function sure(desc){var by={};(KNOWN||[]).forEach(function(L){L.descriptors.forEach(function(d){var v=faceapi.euclideanDistance(desc,d);if(by[L.label]===undefined||v<by[L.label])by[L.label]=v})});
+  var ks=Object.keys(by).sort(function(a,b){return by[a]-by[b]});if(!ks.length)return null;var b0=by[ks[0]],b1=ks[1]?by[ks[1]]:9;return b0<0.42&&b1-b0>=0.06?ks[0]:null}
+function autoFaces(){if(autoRan||!loaded||cur>=0)return;var c=navigator.connection;if(c&&c.saveData)return;
+  var todo=D.photos.filter(function(p){return p.kind!=='video'&&!p.scanned}).sort(function(a,b){return b.at-a.at}).slice(0,10);if(!todo.length)return;autoRan=true;
+  api('getFaces').then(function(rows){if(!rows.length)return;return loadFaceApi().then(function(){return loadKnown(true)}).then(function(){
+    var i=0,changed=0;(function next(){if(i>=todo.length){if(changed&&!location.hash)renderHome();return}var p=todo[i++];
+      photoImg(p).then(detect).then(function(fs){var sel=(p.people||[]).slice(),add=0;fs.forEach(function(f){var n=sure(f.descriptor);if(n&&sel.indexOf(n)<0){sel.push(n);add++}});if(add)changed++;return savePeople(p,sel,true)}).then(function(){setTimeout(next,300)},function(){setTimeout(next,300)})})()})}).catch(function(){})}
 
 /* ---------- 對話框 ---------- */
 function sheet(html){$('card').innerHTML=html;$('sheet').classList.add('on')}
