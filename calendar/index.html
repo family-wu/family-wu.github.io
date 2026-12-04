@@ -565,7 +565,8 @@ function showGate(){setupMode=hello&&!hello.ready;
 async function enter(){$("gate").classList.add("off");refresh();await pull();await connectPcloud();showPcloudBtn();
   window.annieImport=async(obj,cat)=>{let n=0;const c=catId(cat);
     for(const k in obj){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!Array.isArray(obj[k]))continue;
-      root.days[k]=obj[k].filter(x=>x&&typeof x.t==="string").map(x=>({t:x.t,c:/^[wrgbo]$/.test(x.c)?x.c:"w",d:!!x.d,cat:c}));dirty.add("d:"+k);n++}
+      const items=obj[k].filter(x=>x&&typeof x.t==="string").map(x=>({t:x.t,c:/^[wrgbo]$/.test(x.c)?x.c:"w",d:!!x.d,cat:x.cat?catId(x.cat):c}));
+      root.days[k]=items;dirty.add("d:"+k);n++}
     refresh();await save();return n}}
 $("gform").addEventListener("submit",async e=>{e.preventDefault();$("gerr").textContent="";const pw=$("pw").value;
   if(!hello){location.reload();return}
