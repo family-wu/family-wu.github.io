@@ -205,6 +205,15 @@ button{cursor:pointer}
 .qr.done input[type=text]{text-decoration:line-through;opacity:.5}
 .qr.new input[type=checkbox]{visibility:hidden}
 .qr input[type=text]:focus{background:color-mix(in srgb,var(--gold) 8%,transparent);border-radius:6px}
+.bell{flex:none;border:0;background:none;color:var(--mute);display:flex;align-items:center;gap:3px;min-height:40px;min-width:40px;justify-content:center;border-radius:8px;font-size:12px;padding:0 6px}
+.bell.on{color:var(--gold);font-weight:700}
+.bell:hover{background:color-mix(in srgb,var(--gold) 10%,transparent)}
+.qr.new .bell{display:none}
+.rb{font-size:.85em;margin-inline-end:2px}
+.rem-f{display:grid;gap:12px;margin:8px 0 16px}
+.rem-f label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.rem-f input,.rem-f select{height:44px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 10px;font-size:16px}
+.rem-t{font-size:15px;margin:0 0 4px;color:var(--ink);overflow-wrap:anywhere}
 .more{padding:4px 14px 8px}
 .more summary{font-size:13px;color:var(--mute);cursor:pointer;padding:8px 0;min-height:36px}
 .lh{font-size:13px;color:var(--mute);padding:6px 14px 0}
@@ -268,6 +277,18 @@ button{cursor:pointer}
   <button id="tSearch" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>搜尋</button>
   <button id="tSet" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>設定</button>
 </nav>
+<div class="modal" id="remModal"><div class="mbox" role="dialog" aria-labelledby="remH">
+  <h2 id="remH">LINE 提醒</h2>
+  <p class="rem-t" id="remT"></p>
+  <div class="rem-f">
+    <label>時間<input type="time" id="remTime" value="09:00"></label>
+    <label>什麼時候提醒<select id="remPre"><option value="0">準時</option><option value="10">提前 10 分鐘</option><option value="30">提前 30 分鐘</option><option value="60">提前 1 小時</option><option value="120">提前 2 小時</option><option value="-1">前一天晚上 9 點</option><option value="-2">當天早上 8 點</option></select></label>
+    <label>重複<select id="remRep"><option value="none">不重複</option><option value="daily">每天</option><option value="weekly">每週同一天</option><option value="monthly">每月同一天</option></select></label>
+  </div>
+  <p style="font-size:13px;color:var(--mute);margin:0 0 14px">時間到了「Annie 的秘書」會傳 LINE 給你。設了提醒的這一筆，文字會另外存一份給秘書用（不加密）。</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+    <button class="btn danger" id="remDel">取消提醒</button><button class="btn" id="remCancel">關閉</button><button class="btn pri" id="remSave">儲存提醒</button></div>
+</div></div>
 <div class="modal" id="setModal"><div class="mbox" role="dialog" aria-labelledby="setH">
   <h2 id="setH">設定</h2>
   <p id="setStatus" style="color:var(--mute);margin:0 0 14px;font-size:14px"></p>
@@ -439,11 +460,11 @@ function persist(k){dirty.add(k);cacheLocal();clearTimeout(saveTimer);setStatus(
 async function save(){if(saving){clearTimeout(saveTimer);saveTimer=setTimeout(save,500);return}
   if(!dirty.size)return;saving=true;const sending=new Set(dirty);
   try{for(let tries=0;tries<4;tries++){
-      try{const r=await api("save",{base:version,blob:await enc(root)});version=r.version;for(const k of sending)dirty.delete(k);synced();break}
+      try{const r=await api("save",{base:version,blob:await enc(root)});version=r.version;for(const k of sending)dirty.delete(k);synced();syncRem();break}
       catch(e){if(e.message!=="conflict")throw e;root=mergeLocal(await dec(e.data.blob));version=e.data.version;refresh(true)}}}
   catch(e){setStatus(e.message==="wrong_password"?"密碼已變更，請重新登入":"暫時沒網路，恢復後會自動存")}
   finally{saving=false;cacheLocal();if(dirty.size){clearTimeout(saveTimer);saveTimer=setTimeout(save,8000)}}}
-async function pull(){const r=await api("load");root=mergeLocal(await dec(r.blob));version=r.version;refresh(true);synced();cacheLocal();if(dirty.size)save()}
+async function pull(){const r=await api("load");root=mergeLocal(await dec(r.blob));version=r.version;if(typeof r.remHash==="string")remHash=r.remHash;refresh(true);synced();cacheLocal();if(dirty.size)save();else syncRem()}
 async function tick(){if(!cred||document.hidden||saving)return;
   try{const r=await api("ping");if(r.version!==version&&!dirty.size)await pull();else if(dirty.size)save();else synced()}
   catch(e){if(e.message==="wrong_password")lockOut("密碼已變更，請重新輸入");else setStatus("暫時沒網路，"+(lastSync?"上次同步 "+hm(new Date(lastSync)):"恢復後會自動同步"))}}
@@ -482,7 +503,7 @@ function render(){
       if(nByDate[k])sub+=`<span class="nb">記 ${nByDate[k]}</span>`;
       const list=(root.days[k]||[]).filter(show);
       const items=list.map((it,j)=>{const hit=!q||it.t.toLowerCase().includes(q);
-        return`<li class="chip-i c-${esc(it.c||"w")}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}${it.d?" done":""}${hit?"":" dim"}${many?" cl":""}" style="--cat:${safeColor(catOf(it.cat).color)}"><span class="no">${j+1}. </span>${esc(it.t)}</li>`}).join("");
+        return`<li class="chip-i c-${esc(it.c||"w")}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}${it.d?" done":""}${hit?"":" dim"}${many?" cl":""}" style="--cat:${safeColor(catOf(it.cat).color)}"><span class="no">${j+1}. </span>${it.rem&&!it.d?'<span class="rb" aria-label="有提醒">⏰</span>':""}${esc(it.t)}</li>`}).join("");
       h+=`<div class="day${d.getMonth()!==m?" out":""}${k===tk?" today":""}${k===selKey?" sel":""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
         <div class="dn"><b class="dnum">${d.getDate()}</b>${sub}</div>${items?`<ol>${items}</ol>`:""}</div>`}}
   $("grid").innerHTML=h;
@@ -521,7 +542,8 @@ let qTimer=null,lastRow=null;
 function renderQuick(focusIdx,caret){if(!openKey)return;const c=quickCat(),all=root.days[openKey]||[];
   const rows=all.map((it,i)=>({it,i})).filter(x=>catId(x.it.cat)===c);
   $("qList").innerHTML=rows.map(({it,i})=>`<li class="qr${it.d?" done":""}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}" data-i="${i}"><input type="checkbox" ${it.d?"checked":""} aria-label="完成">
-    <input type="text" class="c-${esc(it.c||"w")}" value="${esc(it.t)}" aria-label="事項"></li>`).join("")+
+    <input type="text" class="c-${esc(it.c||"w")}" value="${esc(it.t)}" aria-label="事項">
+    <button class="bell${it.rem?" on":""}" data-rem="${i}" aria-label="設定提醒"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${it.rem?`<span>${esc(remLabel(it.rem))}</span>`:""}</button></li>`).join("")+
     `<li class="qr new${newBg?" bg-"+newBg:""}" data-i="new"><input type="checkbox" tabindex="-1" aria-hidden="true"><input type="text" class="c-${newColor}" placeholder="輸入新事項，按 Enter 換下一行" aria-label="新增事項"></li>`;
   if(focusIdx!=null){const el=$("qList").querySelector(`.qr[data-i="${focusIdx}"] input[type=text]`);
     if(el){el.focus({preventScroll:false});const p=caret==null?el.value.length:caret;try{el.setSelectionRange(p,p)}catch(e){}}}}
@@ -705,7 +727,7 @@ $("prev").addEventListener("click",()=>shift(-1));$("next").addEventListener("cl
 $("todayBtn").addEventListener("click",()=>{const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);render()});
 $("q").addEventListener("input",()=>refresh());
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("viewer").classList.contains("on")){$("vClose").click();return}
-    if($("catModal").classList.contains("on")){$("catModal").classList.remove("on");return}if(openKey){closeDay();return}}
+    if($("catModal").classList.contains("on")){$("catModal").classList.remove("on");return}if($("remModal").classList.contains("on")){$("remModal").classList.remove("on");return}if(openKey){closeDay();return}}
   if(mode!=="cal"||openKey||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
   if(e.key==="ArrowLeft")shift(-1);if(e.key==="ArrowRight")shift(1)});
 let lastDay=key(new Date());setInterval(()=>{if(key(new Date())!==lastDay){lastDay=key(new Date());if(!openKey&&mode==="cal")render()}},60000);
@@ -728,6 +750,41 @@ $("sDone").addEventListener("click",()=>$("setModal").classList.remove("on"));
 $("sCats").addEventListener("click",()=>{$("setModal").classList.remove("on");openCats()});
 $("sPcloud").addEventListener("click",()=>$("pcloudBtn").click());
 $("sLock").addEventListener("click",()=>{$("setModal").classList.remove("on");$("lock").click()});
+
+
+/* ---------- LINE 提醒：設了提醒的事項交給「Annie 的秘書」 ---------- */
+const PRE_TXT={"0":"準時","10":"前10分","30":"前30分","60":"前1小時","120":"前2小時","-1":"前一晚","-2":"當天早上"};
+function remLabel(r){return(r.time||"")+(r.rep&&r.rep!=="none"?({daily:" 每天",weekly:" 每週",monthly:" 每月"}[r.rep]||""):"")}
+let remKey=null,remIdx=null,remHash="";
+$("qList").addEventListener("click",e=>{const b=e.target.closest("[data-rem]");if(!b)return;e.preventDefault();openRem(openKey,+b.dataset.rem)});
+function openRem(k,i){const it=root.days[k]&&root.days[k][i];if(!it)return;remKey=k;remIdx=i;
+  const guess=(it.t.match(/(\d{1,2})[:：](\d{2})/)||[]);const r=it.rem||{};
+  $("remT").textContent=fmtDate(k)+"　"+it.t;
+  $("remTime").value=r.time||(guess[1]?String(guess[1]).padStart(2,"0")+":"+guess[2]:"09:00");
+  $("remPre").value=String(r.pre!=null?r.pre:0);$("remRep").value=r.rep||"none";
+  $("remDel").style.display=it.rem?"":"none";$("remModal").classList.add("on")}
+function setRem(val){const k=remKey,i=remIdx;if(!k||!root.days[k]||!root.days[k][i])return;const list=root.days[k].slice();
+  const it={...list[i]};if(val)it.rem=val;else delete it.rem;list[i]=it;root.days[k]=list;persist("d:"+k);render();renderQuick();renderItems();$("remModal").classList.remove("on")}
+$("remSave").addEventListener("click",()=>{const t=$("remTime").value;if(!/^\d{2}:\d{2}$/.test(t))return;setRem({time:t,pre:Number($("remPre").value),rep:$("remRep").value})});
+$("remDel").addEventListener("click",()=>setRem(null));
+$("remCancel").addEventListener("click",()=>$("remModal").classList.remove("on"));
+function remList(){const out=[],now=Date.now();
+  for(const k of Object.keys(root.days).sort()){const items=root.days[k];
+    items.forEach((it,i)=>{const r=it.rem;if(!r||it.d||!/^\d{2}:\d{2}$/.test(r.time||""))return;
+      const [y,m,d]=k.split("-").map(Number),[hh,mm]=r.time.split(":").map(Number);
+      let at=new Date(y,m-1,d,hh,mm);
+      if(r.pre===-1)at=new Date(y,m-1,d-1,21,0);else if(r.pre===-2)at=new Date(y,m-1,d,8,0);else at=new Date(at.getTime()-(Number(r.pre)||0)*60000);
+      const rep=r.rep||"none";if(rep==="none"&&at.getTime()<now-60000)return;
+      const time=String(at.getHours()).padStart(2,"0")+":"+String(at.getMinutes()).padStart(2,"0");
+      const rule=rep==="daily"?"daily":rep==="weekly"?"weekly:"+at.getDay():rep==="monthly"?"monthly:"+at.getDate():`once:${at.getFullYear()}-${at.getMonth()+1}-${at.getDate()}`;
+      const c=catOf(it.cat),tag=c.id===root.cats[0].id?"":`[${c.name}] `;
+      const when=(rep==="none"&&(r.pre||0)!==0)?`${m}/${d} `+(it.t.includes(r.time)?"":r.time+" "):"";
+      out.push({id:k.replace(/-/g,"")+"_"+i,rule,time,text:tag+when+it.t})})}
+  return out.slice(0,300)}
+function strHash(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))|0;return(h>>>0).toString(36)}
+let remBusy=false;
+async function syncRem(){if(!cred||remBusy)return;const list=remList(),h=strHash(JSON.stringify(list));if(h===remHash)return;
+  remBusy=true;try{await api("setReminders",{list,hash:h});remHash=h}catch(e){setStatus("LINE 提醒同步失敗："+(e.detail||e.message).slice(0,60))}finally{remBusy=false}}
 
 /* ---------- pCloud ---------- */
 async function connectPcloud(){const t=sessionStorage.getItem("pc-token"),h=sessionStorage.getItem("pc-host");if(!t||!cred)return;
