@@ -252,7 +252,7 @@ button{cursor:pointer}
 </style>
 <div class="veil" id="veil"></div>
 <aside class="sheet" id="sheet" aria-hidden="true" aria-labelledby="shTitle">
-  <div class="sh-h"><div style="flex:1"><h2 id="shTitle"></h2><p id="shSub"></p></div>
+  <div class="sh-h"><button class="back-btn" id="back" aria-label="返回月曆">‹</button><div style="flex:1;min-width:0"><h2 id="shTitle"></h2><p id="shSub"></p></div>
     <button class="btn icon done-btn" id="close" aria-label="完成並儲存">✓</button></div>
   <div class="quick"><div class="qh"><span>直接輸入（一行一筆）</span><select id="qCat" aria-label="編輯哪一本行事曆"></select></div>
     <ul class="qlist" id="qList" aria-label="這天的事項，一行一筆"></ul>
@@ -348,6 +348,31 @@ body.notes .fab{display:none}
   .tabbar button svg{width:24px;height:24px}
   .tabbar button[aria-pressed=true]{color:var(--gold)}
   .nwrap{min-height:calc(100vh - 160px)}
+}
+
+/* 手機：點日期直接進全螢幕編輯，游標停在最後一行 */
+.back-btn{display:none}
+.qr input[type=checkbox]{-webkit-appearance:none;appearance:none;width:24px;height:24px;border:2px solid #b5b5b5;border-radius:50%;background:transparent;cursor:pointer;display:grid;place-items:center}
+.qr input[type=checkbox]:checked{background:var(--gold);border-color:var(--gold)}
+.qr input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translate(0,-1px) rotate(45deg)}
+@media(max-width:700px){
+  .sheet{top:0;bottom:0;height:100%;height:100dvh;border-radius:0;transform:none;display:none;transition:none;box-shadow:none}
+  .sheet.on{display:flex}
+  .sh-h{align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;border-bottom:0}
+  .sh-h h2{font-size:20px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  .sh-h p{text-align:center;font-size:13px}
+  .back-btn{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;background:none;font-size:38px;line-height:1;color:var(--ink);padding:0 0 4px}
+  .done-btn{width:42px;height:42px;font-size:20px}
+  .quick{padding:6px 12px 4px}
+  .qh span{display:none}
+  .qh{margin-bottom:6px;justify-content:flex-end}
+  .qh:has(select[style*="none"]){display:none}
+  .qlist{border:0;border-radius:16px;background:var(--panel);box-shadow:0 2px 14px rgb(0 0 0 / .08);padding:8px 14px;min-height:0}
+  .qr{border-bottom:0;gap:12px}
+  .qr input[type=text]{height:50px;font-size:18px}
+  .qr input[type=text]:focus{background:none}
+  .qr.new input[type=checkbox]{visibility:visible;opacity:.45}
+  .palette{margin-top:10px}
 }
 </style>
 <script>
@@ -542,7 +567,7 @@ function renderQuick(focusIdx,caret){if(!openKey)return;const c=quickCat(),all=r
   $("qList").innerHTML=rows.map(({it,i})=>`<li class="qr${it.d?" done":""}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}" data-i="${i}"><input type="checkbox" ${it.d?"checked":""} aria-label="完成">
     <input type="text" class="c-${esc(it.c||"w")}" value="${esc(it.t)}" aria-label="事項">
     <button class="bell${it.rem?" on":""}" data-rem="${i}" aria-label="讓秘書查得到"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${it.rem?`<span>${esc(remLabel(it.rem))}</span>`:""}</button></li>`).join("")+
-    `<li class="qr new${newBg?" bg-"+newBg:""}" data-i="new"><input type="checkbox" tabindex="-1" aria-hidden="true"><input type="text" class="c-${newColor}" placeholder="輸入新事項，按 Enter 換下一行" aria-label="新增事項"></li>`;
+    `<li class="qr new${newBg?" bg-"+newBg:""}" data-i="new"><input type="checkbox" tabindex="-1" aria-hidden="true"><input type="text" class="c-${newColor}" placeholder="新增事項…" aria-label="新增事項"></li>`;
   if(focusIdx!=null){const el=$("qList").querySelector(`.qr[data-i="${focusIdx}"] input[type=text]`);
     if(el){el.focus({preventScroll:false});const p=caret==null?el.value.length:caret;try{el.setSelectionRange(p,p)}catch(e){}}}}
 function saveDay(k){persist("d:"+k);render();renderItemsListOnly()}
@@ -717,6 +742,7 @@ let toastTimer,toastUndo=null;
 function toast(msg,undo){$("toastMsg").textContent=msg;toastUndo=undo;$("toastBtn").style.display=undo?"":"none";$("toast").classList.add("on");
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$("toast").classList.remove("on");toastUndo=null},7000)}
 $("toastBtn").addEventListener("click",()=>{if(toastUndo)toastUndo();toastUndo=null;$("toast").classList.remove("on")});
+$("back").addEventListener("click",()=>closeDay());
 $("grid").addEventListener("click",e=>{const d=e.target.closest(".day");if(d)openDay(d.dataset.k)});
 $("grid").addEventListener("keydown",e=>{const d=e.target.closest(".day");if(d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openDay(d.dataset.k)}});
 $("close").addEventListener("click",closeDay);$("veil").addEventListener("click",closeDay);
