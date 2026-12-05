@@ -574,13 +574,23 @@ function saveDay(k){persist("d:"+k);render();renderItemsListOnly()}
 function renderItemsListOnly(){const keep=$("qList").contains(document.activeElement);if(keep){const f=document.activeElement;renderItems();}else renderItems()}
 function flushQuick(){clearTimeout(qTimer);if(!openKey)return;const k=openKey,list=root.days[k]||[];
   const cleaned=list.filter(x=>x.t.trim()!=="");if(cleaned.length!==list.length){if(cleaned.length)root.days[k]=cleaned;else delete root.days[k];persist("d:"+k);render()}}
+const BELL_SVG='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
 const rowIdx=el=>{const li=el.closest(".qr");return li?li.dataset.i:null};
 $("qList").addEventListener("focusin",e=>{const r=rowIdx(e.target);if(r!=null)lastRow=r});
 $("qList").addEventListener("input",e=>{if(e.target.type!=="text")return;const r=rowIdx(e.target),k=openKey;if(r==null||!k)return;
-  if(r==="new"){if(e.isComposing||!e.target.value)return;const list=(root.days[k]||[]).slice();list.push({t:e.target.value,c:newColor,bg:newBg,d:false,cat:quickCat()});
-    root.days[k]=list;const ni=list.length-1,pos=e.target.selectionStart;persist("d:"+k);render();renderQuick(ni,pos);return}
+  if(r==="new"){if(qComposing||e.isComposing||!e.target.value)return;const list=(root.days[k]||[]).slice();list.push({t:e.target.value,c:newColor,bg:newBg,d:false,cat:quickCat()});
+    root.days[k]=list;const ni=list.length-1;persist("d:"+k);render();
+    /* 原地把「新增」這一行變成正式的一行，不重畫，注音選字才不會被打斷 */
+    const li=e.target.closest(".qr");li.dataset.i=ni;li.classList.remove("new");
+    const cb=li.querySelector("input[type=checkbox]");cb.removeAttribute("tabindex");cb.removeAttribute("aria-hidden");cb.setAttribute("aria-label","完成");
+    e.target.setAttribute("aria-label","事項");e.target.removeAttribute("placeholder");
+    li.insertAdjacentHTML("beforeend",`<button class="bell" data-rem="${ni}" aria-label="讓秘書查得到">${BELL_SVG}</button>`);
+    li.insertAdjacentHTML("afterend",`<li class="qr new${newBg?" bg-"+newBg:""}" data-i="new"><input type="checkbox" tabindex="-1" aria-hidden="true"><input type="text" class="c-${newColor}" placeholder="新增事項…" aria-label="新增事項"></li>`);return}
   const it=root.days[k]&&root.days[k][+r];if(!it)return;it.t=e.target.value;clearTimeout(qTimer);qTimer=setTimeout(()=>{persist("d:"+k);render()},500)});
-$("qList").addEventListener("compositionend",e=>{if(e.target.type==="text"&&rowIdx(e.target)==="new")e.target.dispatchEvent(new Event("input",{bubbles:true}))});
+let qComposing=false;
+$("qList").addEventListener("compositionstart",()=>{qComposing=true});
+$("qList").addEventListener("compositionend",e=>{qComposing=false;if(e.target.type==="text")e.target.dispatchEvent(new Event("input",{bubbles:true}))});
+$("qList").addEventListener("focusout",()=>{qComposing=false});
 $("qList").addEventListener("change",e=>{if(e.target.type!=="checkbox")return;const r=rowIdx(e.target),k=openKey;if(r==null||r==="new")return;
   const list=root.days[k].slice();list[+r]={...list[+r],d:e.target.checked};root.days[k]=list;persist("d:"+k);render();renderQuick();renderItemsListOnly()});
 $("qList").addEventListener("keydown",e=>{if(e.target.type!=="text"||e.isComposing||e.keyCode===229)return;const r=rowIdx(e.target),k=openKey;if(r==null||!k)return;
