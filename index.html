@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-04-2330">
+<meta name="build" content="2026-12-05-1415">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -631,19 +631,25 @@ function autoFaces(){if(autoRan||!loaded||cur>=0)return;var c=navigator.connecti
       photoImg(p).then(detect).then(function(fs){var sel=(p.people||[]).slice(),add=0;fs.forEach(function(f){var n=sure(f.descriptor);if(n&&sel.indexOf(n)<0){sel.push(n);add++}});if(add)changed++;return savePeople(p,sel,true)}).then(function(){setTimeout(next,300)},function(){setTimeout(next,300)})})()})}).catch(function(){})}
 
 /* ---------- 幫所有照片認人臉：認得的直接標，不認得的把同一個人的臉分成一組，讓家人一次取名 ---------- */
-function facesAll(){var todo=D.photos.filter(function(p){return p.kind!=='video'});if(!todo.length)return;
-  var stop=false,n=0,auto=0,unk=[];
-  sheet('<h2>🔍 幫所有照片認人臉</h2><p class="msg" id="faMsg">準備中…第一次要下載辨識程式</p><div class="bar"><i id="faBar"></i></div><p class="hint">照片很多，大約要 '+Math.ceil(todo.length*4/60)+' 分鐘。可以先去做別的事，畫面不要關。</p><button class="btn" id="faStop" style="width:100%">停止</button>');
+function facesAll(){var all=D.photos.filter(function(p){return p.kind!=='video'});if(!all.length)return;
+  var S=store.get('faScan');try{S=S?JSON.parse(S):null}catch(e){S=null}if(!S||!S.done)S={done:{},unk:[],auto:0};
+  var byId={};D.photos.forEach(function(p){byId[p.id]=p});
+  var todo=all.filter(function(p){return!S.done[p.id]}),stop=false,n=0,auto=S.auto||0,unk=S.unk.filter(function(u){return byId[u.p]}).map(function(u){return{p:byId[u.p],d:dec(u.d),c:u.c,e:u.d}});
+  var saveS=function(){var o={done:S.done,auto:auto,unk:unk.map(function(u){return{p:u.p.id,d:u.e,c:u.c}})};try{localStorage.setItem('faScan',JSON.stringify(o))}catch(e){o.unk=o.unk.map(function(u){return{p:u.p,d:u.d,c:''}});try{localStorage.setItem('faScan',JSON.stringify(o))}catch(e2){}}};
+  var did=all.length-todo.length;
+  sheet('<h2>🔍 幫所有照片認人臉</h2><p class="msg" id="faMsg">'+(did?'接著上次繼續（已認 '+did+' 張）…':'準備中…第一次要下載辨識程式')+'</p><div class="bar"><i id="faBar"></i></div><p class="hint">還有 '+todo.length+' 張，大約要 '+Math.ceil(todo.length/5)+' 分鐘。做到哪裡會存到哪裡，中斷了下次按同一個按鈕就會接著做。電腦不要睡著。</p><button class="btn" id="faStop" style="width:100%">先停在這裡</button>');
   $('faStop').onclick=function(){stop=true;$('faMsg').textContent='停止中…'};
+  if(!todo.length){loadFaceApi().then(finish);return}
   loadFaceApi().then(function(){return loadKnown(true)}).then(function(){
-    var fin=0,live=0;function step(){if(stop||n>=todo.length){if(live===0)finish();return}var p=todo[n++];live++;
-      var im;photoImg(p).then(function(x){im=x;return detect(im)}).then(function(fs){var sel=(p.people||[]).slice(),add=0;
-        fs.forEach(function(f){var nm=sure(f.descriptor);if(nm){if(sel.indexOf(nm)<0){sel.push(nm);add++}}else if(f.detection.box.width>40)unk.push({p:p,d:f.descriptor,c:crop(im,f.detection.box).toDataURL('image/jpeg',.8)})});
-        if(add){auto++;return savePeople(p,sel,true)}}).catch(function(){}).then(function(){live--;fin++;$('faMsg').textContent='認了 '+fin+' / '+todo.length+' 張（已自動標 '+auto+' 張）';$('faBar').style.width=Math.round(fin/todo.length*100)+'%';step()})}
-    for(var w=0;w<6;w++)step()}).catch(function(e){if(e&&e.code==='auth')return;done('辨識程式下載失敗，請確認網路後再試')});
+    var fin=0,live=0;function step(){if(stop||n>=todo.length){if(live===0){saveS();finish()}return}var p=todo[n++];live++;
+      var im,ok=false;photoImg(p).then(function(x){im=x;return detect(im)}).then(function(fs){ok=true;var sel=(p.people||[]).slice(),add=0;
+        fs.forEach(function(f){var nm=sure(f.descriptor);if(nm){if(sel.indexOf(nm)<0){sel.push(nm);add++}}else if(f.detection.box.width>40){var cc=crop(im,f.detection.box),sm=document.createElement('canvas');sm.width=72;sm.height=Math.round(72*cc.height/cc.width);sm.getContext('2d').drawImage(cc,0,0,sm.width,sm.height);unk.push({p:p,d:f.descriptor,e:enc(f.descriptor),c:sm.toDataURL('image/jpeg',.75)})}});
+        if(add){auto++;return savePeople(p,sel,true)}}).catch(function(){}).then(function(){live--;fin++;if(ok)S.done[p.id]=1;if(fin%5===0)saveS();
+          $('faMsg').textContent='認了 '+(did+fin)+' / '+all.length+' 張（自動標了 '+auto+' 張）';$('faBar').style.width=Math.round((did+fin)/all.length*100)+'%';step()})}
+    for(var w=0;w<6;w++)step()}).catch(function(e){if(e&&e.code==='auth')return;done('辨識程式下載失敗，請確認網路後再按一次（會接著做）')});
   function finish(){var cl=[];unk.forEach(function(u){var best=null,bd=9;cl.forEach(function(c){var x=faceapi.euclideanDistance(u.d,c.d0);if(x<bd){bd=x;best=c}});if(best&&bd<0.45)best.items.push(u);else cl.push({d0:u.d,items:[u]})});
     cl=cl.filter(function(c){var ps={};c.items.forEach(function(u){ps[u.p.id]=1});c.np=Object.keys(ps).length;return c.np>=2}).sort(function(a,b){return b.np-a.np}).slice(0,20);
-    if(!cl.length){done('認好了！自動標了 '+auto+' 張照片。'+(unk.length?'其他的臉每張只出現一次，可以看照片時按「認人臉」一張一張教。':''));renderHome();return}
+    if(!cl.length){done((stop?'先停在這裡。':'認好了！')+'自動標了 '+auto+' 張照片。'+(unk.length?'其他的臉每張只出現一次，可以看照片時按「認人臉」一張一張教。':''));renderHome();return}
     var names=allNames(),opts='<option value="">（不認識／跳過）</option>'+names.map(function(x){return'<option>'+esc(x)+'</option>'}).join('')+'<option value="__new">＋ 新名字…</option>';
     var h='<h2>這些是誰？</h2><p class="hint">自動標了 '+auto+' 張。下面每一組是同一個人（大概），選名字後一次標好整組照片。</p><div class="faces">';
     cl.forEach(function(c,i){h+='<div class="face"><div style="display:grid;grid-template-columns:1fr 1fr;gap:3px">'+c.items.slice(0,4).map(function(u){return'<img src="'+u.c+'" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px">'}).join('')+'</div><small>'+c.np+' 張照片</small><select data-c="'+i+'">'+opts+'</select></div>'});
@@ -654,6 +660,8 @@ function facesAll(){var todo=D.photos.filter(function(p){return p.kind!=='video'
       $('card').querySelectorAll('select').forEach(function(sl){var nm=sl.value;if(!nm||nm==='__new')return;var c=cl[+sl.dataset.c],done1={},saved=0;
         c.items.forEach(function(u){if(!done1[u.p.id]){done1[u.p.id]=1;var sel=(u.p.people||[]).slice();if(sel.indexOf(nm)<0){sel.push(nm);jobs.push(function(){return savePeople(u.p,sel,true)})}}
           if(saved<4){saved++;jobs.push(function(){return api('saveFaces',u.p.id,[{n:nm,d:enc(u.d)}])})}})});
+      var named={};$('card').querySelectorAll('select').forEach(function(sl){if(sl.value&&sl.value!=='__new')named[sl.dataset.c]=1});
+      unk=unk.filter(function(u){return!cl.some(function(c,ci){return named[ci]&&c.items.indexOf(u)>=0})});saveS();
       (function run(i){if(i>=jobs.length){KNOWN=null;closeSheet();done('標好了！到首頁「家人」點名字就能看到他的照片。');renderHome();return}jobs[i]().then(function(){run(i+1)},function(){run(i+1)})})(0)}}}
 /* ---------- 對話框 ---------- */
 function sheet(html){$('card').innerHTML=html;$('sheet').classList.add('on')}
