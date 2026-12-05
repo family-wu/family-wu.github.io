@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-05-1415">
+<meta name="build" content="2026-12-05-1520">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -742,7 +742,9 @@ $('vedit').onclick=function(){var p=list[cur];if(!p)return;
 $('vdel').onclick=function(){var p=list[cur];if(!p)return;ask('確定要刪除這個'+(p.kind==='video'?'影片':'照片')+'嗎？','刪除',function(){closeV();api('deletePhoto',p.id,me()).then(load,function(e){if(e.code!=='auth')done('刪除失敗')})})};
 
 /* ---------- 誰在照片裡 ---------- */
-function allNames(){var s=[];D.albums.forEach(function(a){var n=a.birth&&a.name.replace(/寶寶$/,'').trim();if(n&&s.indexOf(n)<0)s.push(n)});WHO.forEach(function(n){if(s.indexOf(n)<0)s.push(n)});(D.names||[]).forEach(function(n){if(s.indexOf(n)<0)s.push(n)});D.photos.forEach(function(p){(p.people||[]).forEach(function(n){if(s.indexOf(n)<0)s.push(n)})});return s}
+function allNames(){var s=[];D.albums.forEach(function(a){var n=a.birth&&a.name.replace(/寶寶$/,'').trim();if(n&&s.indexOf(n)<0)s.push(n)});WHO.forEach(function(n){if(s.indexOf(n)<0)s.push(n)});(D.names||[]).forEach(function(n){if(s.indexOf(n)<0)s.push(n)});D.photos.forEach(function(p){(p.people||[]).forEach(function(n){if(s.indexOf(n)<0)s.push(n)})});
+  /* 舊的短名字（例如 Sunny、吳健瑜）已經有完整名字（Sunny 吳相霓、Jason 吳健瑜）就不再列出 */
+  return s.filter(function(n){return!s.some(function(m){return m!==n&&m.length>n.length&&m.indexOf(n)>=0})})}
 function showPeople(p){$('vppl').innerHTML=(p.people&&p.people.length)?'👥 '+p.people.map(function(n){return'<b>'+esc(n)+'</b>'}).join(''):''}
 function savePeople(p,names,scanned){p.people=names;if(scanned)p.scanned=true;return api('setPeople',p.id,names,!!scanned)}
 function peopleForm(p,preset,after){var sel=(preset||p.people||[]).slice(),names=allNames();sel.forEach(function(n){if(names.indexOf(n)<0)names.push(n)});
