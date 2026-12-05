@@ -22,7 +22,7 @@
 --bg:light-dark(#f4f2ec,#2b2b2d);--panel:light-dark(#ffffff,#353537);--line:light-dark(#e2ddd0,#454547);
 --ink:light-dark(#2a2926,#ececea);--mute:light-dark(#8a857a,#9a9a98);--gold:light-dark(#b07d00,#f2c94c);
 --today:light-dark(#e0a800,#f5d000);--w:var(--ink);--r:light-dark(#d1302a,#ff6b5e);--g:light-dark(#2f8a3c,#6fd47c);
---b:light-dark(#2457c9,#7aa7ff);--o:light-dark(#c8640a,#ffad5c);--term:light-dark(#2f8a3c,#8ee39a);--fest:light-dark(#c8640a,#ffb35c)}
+--b:light-dark(#2457c9,#7aa7ff);--o:light-dark(#c8640a,#ffad5c);--p:light-dark(#8a3fc7,#c99bff);--term:light-dark(#2f8a3c,#8ee39a);--fest:light-dark(#c8640a,#ffb35c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -30,7 +30,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Noto Sans TC
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.c-w{color:var(--w)}.c-r{color:var(--r)}.c-g{color:var(--g)}.c-b{color:var(--b)}.c-o{color:var(--o)}
+.c-w{color:var(--w)}.c-r{color:var(--r)}.c-g{color:var(--g)}.c-b{color:var(--b)}.c-o{color:var(--o)}.c-p{color:var(--p)}
 .cdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:4px;vertical-align:1px;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -181,12 +181,13 @@ button{cursor:pointer}
 .sheet.on{transform:none}
 .sh-h{padding:16px 18px 10px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:10px}
 .sh-h h2{margin:0;font-size:20px;color:var(--gold)}
+.done-btn{background:var(--gold);color:#1d1b16;border-color:var(--gold);font-size:22px;font-weight:700;width:46px;height:46px;border-radius:50%}
 .sh-h p{margin:2px 0 0;font-size:14px;color:var(--mute)}
 .items{flex:1;overflow:auto;padding:10px 12px;margin:0;list-style:none}
 .it{display:flex;align-items:center;gap:5px;padding:4px 0;flex-wrap:wrap}
 .it .no{width:20px;text-align:right;color:var(--mute);font-size:13px}
 .dot{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);flex:none;padding:0}
-.dot.w{background:var(--w)}.dot.r{background:var(--r)}.dot.g{background:var(--g)}.dot.b{background:var(--b)}.dot.o{background:var(--o)}
+.dot.w{background:var(--w)}.dot.r{background:var(--r)}.dot.g{background:var(--g)}.dot.b{background:var(--b)}.dot.o{background:var(--o)}.dot.p{background:var(--p)}
 .it input[type=text]{flex:1 1 160px;height:40px;border:1px solid transparent;border-radius:7px;background:transparent;padding:0 8px;font-size:16px}
 .it input[type=text]:hover,.it input[type=text]:focus{border-color:var(--line);background:var(--bg)}
 .it input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold)}
@@ -237,7 +238,7 @@ button{cursor:pointer}
 <div class="veil" id="veil"></div>
 <aside class="sheet" id="sheet" aria-hidden="true" aria-labelledby="shTitle">
   <div class="sh-h"><div style="flex:1"><h2 id="shTitle"></h2><p id="shSub"></p></div>
-    <button class="btn icon" id="close" aria-label="關閉">×</button></div>
+    <button class="btn icon done-btn" id="close" aria-label="完成並儲存">✓</button></div>
   <div class="quick"><div class="qh"><span>直接輸入（一行一筆）</span><select id="qCat" aria-label="編輯哪一本行事曆"></select></div>
     <ul class="qlist" id="qList" aria-label="這天的事項，一行一筆"></ul>
     <div class="palette" id="palette">顏色</div></div>
@@ -328,7 +329,7 @@ body.notes .fab{display:none}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const COLORS=[["w","白"],["r","紅"],["g","綠"],["b","藍"],["o","橙"]];
+const COLORS=[["w","白"],["r","紅"],["g","綠"],["b","藍"],["o","橙"],["p","紫"]];
 const WD="一二三四五六日";
 const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const fromKey=k=>{const [y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d)};
@@ -339,8 +340,13 @@ const lf=new Intl.DateTimeFormat("zh-TW-u-ca-chinese",{month:"long",day:"numeric
 const LM={"正月":1,"二月":2,"三月":3,"四月":4,"五月":5,"六月":6,"七月":7,"八月":8,"九月":9,"十月":10,"冬月":11,"十一月":11,"臘月":12,"十二月":12};
 const MN=["","正月","二月","三月","四月","五月","六月","七月","八月","九月","十月","十一月","十二月"];
 const DN=n=>n===10?"初十":n===20?"二十":n===30?"三十":["初","十","廿"][Math.floor((n-1)/10)]+"一二三四五六七八九十"[(n-1)%10];
-function lunar(d){try{const p=lf.formatToParts(d);let m=p.find(x=>x.type==="month").value,leap=m.startsWith("閏");if(leap)m=m.slice(1);
-  const mo=LM[m]||0,dy=parseInt(p.find(x=>x.type==="day").value,10);return{mo,dy,leap,mName:(leap?"閏":"")+MN[mo],dName:DN(dy)}}catch(e){return null}}
+const CN={"〇":0,"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
+function cnNum(str){str=String(str||"").replace(/[日月閏\s]/g,"");const dg=str.match(/\d+/);if(dg)return parseInt(dg[0],10);
+  str=str.replace(/^初/,"").replace(/^正$/,"一").replace(/^冬$/,"十一").replace(/^臘$/,"十二").replace(/^廿/,"二十").replace(/^卅/,"三十");
+  if(str==="十")return 10;let n=0;const i=str.indexOf("十");
+  if(i>=0){n=(i===0?1:CN[str[0]]||0)*10+(CN[str[i+1]]||0)}else n=CN[str]||0;return n||NaN}
+function lunar(d){try{const p=lf.formatToParts(d);let m=(p.find(x=>x.type==="month")||{}).value||"",leap=m.startsWith("閏");if(leap)m=m.slice(1);
+  let mo=LM[m]||cnNum(m)||0;if(mo>12)mo=0;const dy=cnNum((p.find(x=>x.type==="day")||{}).value);if(!mo||!(dy>=1&&dy<=30))return null;return{mo,dy,leap,mName:(leap?"閏":"")+MN[mo],dName:DN(dy)}}catch(e){return null}}
 
 /* 節氣（天文計算，台灣時間） */
 const TN="小寒大寒立春雨水驚蟄春分清明穀雨立夏小滿芒種夏至小暑大暑立秋處暑白露秋分寒露霜降立冬小雪大雪冬至".match(/../g);
@@ -729,7 +735,7 @@ function showGate(){setupMode=hello&&!hello.ready;
 async function enter(){$("gate").classList.add("off");refresh();await pull();await connectPcloud();showPcloudBtn();
   window.annieImport=async(obj,cat)=>{let n=0;const c=catId(cat);
     for(const k in obj){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!Array.isArray(obj[k]))continue;
-      const items=obj[k].filter(x=>x&&typeof x.t==="string").map(x=>({t:x.t,c:/^[wrgbo]$/.test(x.c)?x.c:"w",d:!!x.d,cat:x.cat?catId(x.cat):c}));
+      const items=obj[k].filter(x=>x&&typeof x.t==="string").map(x=>({t:x.t,c:/^[wrgbop]$/.test(x.c)?x.c:"w",d:!!x.d,cat:x.cat?catId(x.cat):c}));
       root.days[k]=items;dirty.add("d:"+k);n++}
     refresh();await save();return n}}
 $("gform").addEventListener("submit",async e=>{e.preventDefault();$("gerr").textContent="";const pw=$("pw").value;
