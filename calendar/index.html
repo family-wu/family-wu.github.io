@@ -427,7 +427,10 @@ $("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b
 function setMode(m){mode=m;document.body.classList.toggle("notes",m==="notes");$("tCal").setAttribute("aria-pressed",m==="cal");$("tNotes").setAttribute("aria-pressed",m==="notes");$("vCal").setAttribute("aria-pressed",m==="cal");$("vNotes").setAttribute("aria-pressed",m==="notes");
   $("calView").style.display=m==="cal"?"flex":"none";$("notesView").classList.toggle("on",m==="notes");$("nav").style.display=m==="cal"?"flex":"none";refresh()}
 $("vCal").addEventListener("click",()=>setMode("cal"));$("vNotes").addEventListener("click",()=>setMode("notes"));
-function refresh(fromRemote){renderChips();if(mode==="cal")render();else renderNotes(fromRemote);if(openKey)renderItems()}
+const UK="annie-cal-ui";
+function saveUI(){store.set(UK,JSON.stringify({filter}))}
+function loadUI(){try{const u=JSON.parse(store.get(UK)||"null");if(u&&typeof u.filter==="string")filter=u.filter}catch(e){}}
+function refresh(fromRemote){if(filter!=="all"&&!root.cats.some(c=>c.id===filter))filter="all";renderChips();if(mode==="cal")render();else renderNotes(fromRemote);if(openKey)renderItems();saveUI()}
 
 /* ---------- 月曆 ---------- */
 function render(){
@@ -455,6 +458,7 @@ function render(){
   if(q){let n=0;for(const k in root.days)for(const it of root.days[k])if(show(it)&&it.t.toLowerCase().includes(q))n++;
     $("hint").textContent=`找到 ${n} 筆含「${$("q").value.trim()}」的事項（本月以外的請換月查看）`}
   else $("hint").textContent="點任一天就能新增或修改事項 · 鍵盤 ← → 換月";
+  saveUI();
 }
 
 /* ---------- 單日編輯 ---------- */
@@ -515,7 +519,7 @@ function renderNotes(fromRemote){const q=$("q").value.trim();
     :`<li class="empty2">${q?"找不到符合的記事":"還沒有記事，按上面「新增記事」開始。"}</li>`;
   const ed=$("ned");if(!fromRemote||!ed.contains(document.activeElement))renderEditor()}
 $("nl").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b)showNote(b.dataset.id)});
-function showNote(id){openNote=id;$("notesView").classList.add("editing");renderNotes();renderEditor()}
+function showNote(id){openNote=id;setTimeout(saveUI,0);$("notesView").classList.add("editing");renderNotes();renderEditor()}
 function newNote(date){const n={id:uid("n"),title:"",body:"",cat:filter!=="all"?filter:root.cats[0].id,pin:false,date:date||"",check:[],imgs:[],upd:Date.now()};
   root.notes.push(n);persist("n:"+n.id);showNote(n.id);setTimeout(()=>{const t=document.querySelector(".ned .ttl");if(t)t.focus()},50)}
 $("newNote").addEventListener("click",()=>newNote(""));
@@ -523,7 +527,7 @@ const noteById=id=>root.notes.find(n=>n.id===id);
 function editNote(id,fn,rerender){const n=noteById(id);if(!n)return;fn(n);n.upd=Date.now();persist("n:"+id);renderNotesListOnly();if(rerender)renderEditor()}
 function renderNotesListOnly(){const a=document.activeElement;renderNotes(true);if(a&&document.contains(a))a.focus()}
 function renderEditor(){const ed=$("ned"),n=noteById(openNote);
-  if(!n){ed.innerHTML='<p class="empty">選一則記事，或按「新增記事」。</p>';return}
+  if(!n){$("notesView").classList.remove("editing");ed.innerHTML='<p class="empty">選一則記事，或按「新增記事」。</p>';return}
   ed.innerHTML=`<button class="btn back" id="nBack">‹ 回記事列表</button>
     <input class="ttl" id="nTitle" placeholder="標題" value="${esc(n.title)}" aria-label="標題">
     <div class="meta">
@@ -551,7 +555,7 @@ $("ned").addEventListener("change",e=>{const id=openNote;
   if(e.target.id==="nFile"){addPhotos(id,[...e.target.files]);e.target.value=""}
   const li=e.target.closest("#nCk li");if(li&&e.target.type==="checkbox"){const i=+li.dataset.i;editNote(id,n=>{n.check[i]={...n.check[i],d:e.target.checked}},true)}});
 $("ned").addEventListener("click",e=>{const id=openNote,t=e.target;
-  if(t.id==="nBack"){openNote=null;$("notesView").classList.remove("editing");renderNotes();return}
+  if(t.id==="nBack"){openNote=null;$("notesView").classList.remove("editing");renderNotes();saveUI();return}
   if(t.id==="nPin")editNote(id,n=>{n.pin=!n.pin},true);
   if(t.id==="nDateClr")editNote(id,n=>{n.date=""},true);
   if(t.dataset&&t.dataset.del!=null){const i=+t.dataset.del;editNote(id,n=>{n.check.splice(i,1)},true)}
@@ -678,7 +682,7 @@ $("lock").addEventListener("click",()=>lockOut("已鎖定"));
   if(location.hash.includes("access_token=")){const q=new URLSearchParams(location.hash.slice(1));
     try{sessionStorage.setItem("pc-token",q.get("access_token")||"");sessionStorage.setItem("pc-host",q.get("hostname")||"api.pcloud.com")}catch(e){}
     history.replaceState(null,"",location.pathname)}
-  refresh();
+  loadUI();refresh();
   const saved=store.get(CK);
   if(saved){try{cred=JSON.parse(saved);const c=JSON.parse(store.get(DK)||"null");
       if(c){root=normalize(await dec(c.blob));version=c.version;dirty=new Set(c.dirty||[])}
