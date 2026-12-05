@@ -60,6 +60,9 @@ button{cursor:pointer}
 </style>
 <header class="top">
   <h1 id="title">日曆清單</h1>
+  <button class="mtitle" id="mTitle" aria-label="選擇月份"><span id="mTitleTxt"></span> ▾</button>
+  <input type="month" id="mPick" aria-label="選擇月份" class="mpick">
+  <span class="cloud" id="cloud" title="同步狀態" aria-hidden="true">●</span>
   <div class="seg" role="group" aria-label="切換畫面">
     <button id="vCal" aria-pressed="true">月曆</button><button id="vNotes" aria-pressed="false">記事本</button>
   </div>
@@ -232,8 +235,76 @@ button{cursor:pointer}
 </div></div>
 <div class="viewer" id="viewer"><img id="vImg" alt="記事照片"><div class="vb">
   <button class="btn" id="vDel">刪除這張</button><button class="btn pri" id="vClose">關閉</button></div></div>
+<button class="fab" id="fab" aria-label="新增事項">＋</button>
+<nav class="tabbar" aria-label="主選單">
+  <button id="tCal" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>月曆</button>
+  <button id="tNotes" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/></svg>記事本</button>
+  <button id="tSearch" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>搜尋</button>
+  <button id="tSet" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>設定</button>
+</nav>
+<div class="modal" id="setModal"><div class="mbox" role="dialog" aria-labelledby="setH">
+  <h2 id="setH">設定</h2>
+  <p id="setStatus" style="color:var(--mute);margin:0 0 14px;font-size:14px"></p>
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <button class="btn" id="sCats">編輯行事曆分類</button>
+    <button class="btn" id="sPcloud" style="display:none">連接 pCloud</button>
+    <button class="btn" id="sLock">鎖定（下次要重新輸入密碼）</button>
+    <button class="btn pri" id="sDone">關閉</button>
+  </div>
+</div></div>
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastBtn">復原</button></div>
 
+<style>
+/* 色塊標籤（電腦與手機共用） */
+.day li.chip-i{background:color-mix(in srgb,currentColor 13%,transparent);border-radius:4px;padding:1px 5px;margin-top:2px}
+.day li.chip-i.cl{box-shadow:inset 3px 0 0 var(--cat);padding-left:7px}
+.day li.chip-i.c-w{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.day.sel{background:color-mix(in srgb,#ffe66b 30%,transparent)}
+.mtitle,.mpick,.cloud,.wkm,.tabbar,.fab{display:none}
+.fab{position:fixed;right:18px;bottom:24px;width:58px;height:58px;border-radius:50%;border:0;background:var(--gold);color:#1d1b16;font-size:32px;line-height:1;box-shadow:0 8px 22px rgb(0 0 0 / .25);z-index:9;display:flex;align-items:center;justify-content:center}
+body.notes .fab{display:none}
+@media(max-width:700px){
+  body{padding-bottom:64px}
+  .top{gap:6px;padding:8px 10px}
+  .top h1,.top .seg,#nav,#lock,#pcloudBtn,.status,.month,.hint,.dow .lg,.day .no{display:none!important}
+  .mtitle{display:inline-block;border:0;background:none;font-size:26px;font-weight:700;color:var(--ink);padding:0 4px;min-height:44px}
+  .mpick{display:block;position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  .cloud{display:inline-block;font-size:12px;color:var(--g);margin-left:auto;order:3}
+  .cloud.off{color:var(--r)}.cloud.busy{color:var(--gold)}
+  .chips{order:4;width:100%;flex-wrap:nowrap;overflow-x:auto}
+  .chip{flex:none}
+  .search{display:none;order:5;width:100%}
+  body.searching .search{display:block}
+  .grow{display:none}
+  .wrap{padding:0}
+  .dow{font-size:13px;padding:6px 0;color:var(--mute)}
+  .day{min-height:86px;padding:3px 2px 4px;border-radius:0;border-right:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+  .day.today{outline:0}
+  .grid>.corner{display:none}
+  .it{flex-wrap:nowrap;gap:4px}
+  .it [data-act=up],.it [data-act=down],.it .no{display:none}
+  .it select{width:64px;font-size:12px}
+  .it input[type=text]{flex:1 1 auto;min-width:0}
+  .dn{flex-direction:column;align-items:center;gap:0;margin-bottom:2px}
+  .dn .dnum{font-size:18px;line-height:28px;width:28px;height:28px;text-align:center;border-radius:50%;color:var(--ink)}
+  .day.today .dnum{background:#3d8fe6;color:#fff}
+  .dn span{display:block!important;font-size:10.5px;line-height:1.2;color:var(--mute)}
+  .dn span:nth-of-type(n+2):not(.nb){display:none!important}
+  .dn .term{color:var(--term)}.dn .fest{color:var(--fest)}
+  .dn .nb{margin:1px 0 0;padding:0 3px;font-size:10px}
+  .day ol{font-size:12.5px;line-height:1.35}
+  .day li.chip-i{white-space:nowrap;overflow:hidden;text-overflow:clip;padding:1px 3px;border-radius:3px}
+  .day li.chip-i.cl{padding-left:5px}
+  .sheet{top:auto;bottom:0;height:80vh;width:100%;border-left:0;border-radius:18px 18px 0 0;transform:translateY(105%)}
+  .sheet.on{transform:none}
+  .fab{bottom:80px}
+  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;height:62px;padding-bottom:env(safe-area-inset-bottom);background:var(--panel);border-top:1px solid var(--line);z-index:8}
+  .tabbar button{flex:1;border:0;background:none;color:var(--mute);font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .tabbar button svg{width:24px;height:24px}
+  .tabbar button[aria-pressed=true]{color:var(--gold)}
+  .nwrap{min-height:calc(100vh - 160px)}
+}
+</style>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -281,7 +352,7 @@ const API="https://script.google.com/macros/s/AKfycbxP8y-8y_RuWTO2AR5nHKDhxxByAx
 const PCLOUD_CLIENT_ID=""; /* pCloud 審核通過後填入，「連接 pCloud」按鈕才會出現 */
 const DEFAULT_CATS=[{id:"annie",name:"Annie",color:"#f2c94c"},{id:"gaga",name:"GaGa",color:"#ff8fb1"}];
 let root={v:2,days:{},notes:[],cats:DEFAULT_CATS.slice()};
-let view=new Date(),openKey=null,newColor="w",filter="all",mode="cal",openNote=null,addCatSel=null;
+let selKey=null,view=new Date(),openKey=null,newColor="w",filter="all",mode="cal",openNote=null,addCatSel=null;
 view=new Date(view.getFullYear(),view.getMonth(),1);
 let cred=null,version=0,dirty=new Set(),saving=false,saveTimer=null,lastSync=0,hello=null;
 const CK="annie-cal-cred",DK="annie-cal-cache";
@@ -316,7 +387,8 @@ async function dec(blob){if(!blob)return{};const o=JSON.parse(blob);
   const d=JSON.parse(new TextDecoder().decode(pt));return d&&typeof d==="object"?d:{}}
 async function api(fn,extra){const r=await fetch(API,{method:"POST",body:JSON.stringify({fn,auth:cred&&cred.auth,...extra})});
   const j=await r.json();if(!j.ok){const e=new Error(j.error||"error");e.data=j.data;e.detail=j.detail;throw e}return j.data}
-function setStatus(t){$("status").textContent=t}
+function setStatus(t){$("status").textContent=t;const st=$("setStatus");if(st)st.textContent=t;const c=$("cloud");
+  if(c){c.className="cloud"+(/沒網路|失敗|變更/.test(t)?" off":/中…|中$/.test(t)?" busy":"");c.title=t}}
 const hm=d=>String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
 function synced(){lastSync=Date.now();setStatus("已同步 "+hm(new Date())+(hello&&hello.storage==="pcloud"?" · pCloud":" · 雲端硬碟"))}
 
@@ -352,7 +424,7 @@ function renderChips(){
     `<button class="chip ghost" id="editCats" aria-label="編輯分類">編輯分類</button>`}
 $("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="editCats"){openCats();return}
   filter=b.dataset.f;if(filter!=="all"&&!root.cats.some(c=>c.id===filter))filter="all";refresh()});
-function setMode(m){mode=m;$("vCal").setAttribute("aria-pressed",m==="cal");$("vNotes").setAttribute("aria-pressed",m==="notes");
+function setMode(m){mode=m;document.body.classList.toggle("notes",m==="notes");$("tCal").setAttribute("aria-pressed",m==="cal");$("tNotes").setAttribute("aria-pressed",m==="notes");$("vCal").setAttribute("aria-pressed",m==="cal");$("vNotes").setAttribute("aria-pressed",m==="notes");
   $("calView").style.display=m==="cal"?"flex":"none";$("notesView").classList.toggle("on",m==="notes");$("nav").style.display=m==="cal"?"flex":"none";refresh()}
 $("vCal").addEventListener("click",()=>setMode("cal"));$("vNotes").addEventListener("click",()=>setMode("notes"));
 function refresh(fromRemote){renderChips();if(mode==="cal")render();else renderNotes(fromRemote);if(openKey)renderItems()}
@@ -366,17 +438,19 @@ function render(){
   const nByDate={};for(const n of root.notes)if(n.date&&show(n))nByDate[n.date]=(nByDate[n.date]||0)+1;
   const start=new Date(y,m,1);start.setDate(1-((start.getDay()+6)%7));
   const end=new Date(y,m+1,0);const weeks=Math.ceil((Math.round((end-start)/864e5)+1)/7);
-  let h='<div></div>'+[...WD].map(w=>`<div class="dow">星期${w}</div>`).join("");
+  let h='<div class="corner"></div>'+[...WD].map(w=>`<div class="dow"><span class="lg">星期</span>${w}</div>`).join("");
+  $("mTitleTxt").textContent=`${y} / ${m+1}`;$("mPick").value=`${y}-${String(m+1).padStart(2,"0")}`;
   for(let w=0;w<weeks;w++){const d0=new Date(start);d0.setDate(start.getDate()+w*7);h+=`<div class="wk">${isoWeek(d0)}</div>`;
     for(let i=0;i<7;i++){const d=new Date(d0);d.setDate(d0.getDate()+i);const k=key(d),l=lunar(d),tm=terms(d.getFullYear())[k],fs=fest(d,l);
       let sub=fs?`<span class="fest">${esc(fs)}</span>`:tm?`<span class="term">${esc(tm)}</span>`:l?`<span>${esc(l.dy===1?l.mName:l.dName)}</span>`:"";
       if(fs&&tm)sub+=`<span class="term">${esc(tm)}</span>`;
+      if(i===0&&!fs&&!tm)sub=`<span class="wkm">${isoWeek(d)}周</span>`+sub;
       if(nByDate[k])sub+=`<span class="nb">記 ${nByDate[k]}</span>`;
       const list=(root.days[k]||[]).filter(show);
       const items=list.map((it,j)=>{const hit=!q||it.t.toLowerCase().includes(q);
-        return`<li class="c-${esc(it.c||"w")}${it.d?" done":""}${hit?"":" dim"}">${many?`<span class="cdot" style="background:${safeColor(catOf(it.cat).color)}"></span>`:""}${j+1}. ${esc(it.t)}</li>`}).join("");
-      h+=`<div class="day${d.getMonth()!==m?" out":""}${k===tk?" today":""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
-        <div class="dn"><b>${d.getDate()}</b>${sub}</div>${items?`<ol>${items}</ol>`:""}</div>`}}
+        return`<li class="chip-i c-${esc(it.c||"w")}${it.d?" done":""}${hit?"":" dim"}${many?" cl":""}" style="--cat:${safeColor(catOf(it.cat).color)}"><span class="no">${j+1}. </span>${esc(it.t)}</li>`}).join("");
+      h+=`<div class="day${d.getMonth()!==m?" out":""}${k===tk?" today":""}${k===selKey?" sel":""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
+        <div class="dn"><b class="dnum">${d.getDate()}</b>${sub}</div>${items?`<ol>${items}</ol>`:""}</div>`}}
   $("grid").innerHTML=h;
   if(q){let n=0;for(const k in root.days)for(const it of root.days[k])if(show(it)&&it.t.toLowerCase().includes(q))n++;
     $("hint").textContent=`找到 ${n} 筆含「${$("q").value.trim()}」的事項（本月以外的請換月查看）`}
@@ -385,7 +459,7 @@ function render(){
 
 /* ---------- 單日編輯 ---------- */
 function catOptions(sel){return root.cats.map(c=>`<option value="${esc(c.id)}"${c.id===sel?" selected":""}>${esc(c.name)}</option>`).join("")}
-function openDay(k){openKey=k;const d=fromKey(k),l=lunar(d),tm=terms(d.getFullYear())[k],fs=fest(d,l);
+function openDay(k){openKey=k;selKey=k;const d=fromKey(k),l=lunar(d),tm=terms(d.getFullYear())[k],fs=fest(d,l);
   $("shTitle").textContent=`${d.getMonth()+1}月${d.getDate()}日 星期${WD[(d.getDay()+6)%7]}`;
   $("shSub").textContent=[l?`農曆${l.mName}${l.dName}`:"",fs,tm].filter(Boolean).join(" · ");
   addCatSel=filter!=="all"?filter:(addCatSel&&root.cats.some(c=>c.id===addCatSel)?addCatSel:root.cats[0].id);
@@ -547,6 +621,25 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("viewer").clas
   if(mode!=="cal"||openKey||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
   if(e.key==="ArrowLeft")shift(-1);if(e.key==="ArrowRight")shift(1)});
 let lastDay=key(new Date());setInterval(()=>{if(key(new Date())!==lastDay){lastDay=key(new Date());if(!openKey&&mode==="cal")render()}},60000);
+
+
+/* ---------- 手機操作：月份選擇、左右滑動、下方工具列、＋按鈕 ---------- */
+$("mTitle").addEventListener("click",()=>{const p=$("mPick");try{p.showPicker()}catch(e){p.focus();p.click()}});
+$("mPick").addEventListener("change",e=>{const v=e.target.value;if(!/^\d{4}-\d{2}$/.test(v))return;const [yy,mm]=v.split("-").map(Number);view=new Date(yy,mm-1,1);render()});
+let tx=null,ty=null;
+$("grid").addEventListener("touchstart",e=>{const t=e.touches[0];tx=t.clientX;ty=t.clientY},{passive:true});
+$("grid").addEventListener("touchend",e=>{if(tx==null)return;const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;tx=null;
+  if(Math.abs(dx)>60&&Math.abs(dy)<50)shift(dx<0?1:-1)},{passive:true});
+$("fab").addEventListener("click",()=>{const t=new Date();openDay(selKey||key(t))});
+$("tCal").addEventListener("click",()=>{document.body.classList.remove("searching");$("tSearch").setAttribute("aria-pressed",false);setMode("cal")});
+$("tNotes").addEventListener("click",()=>{setMode("notes")});
+$("tSearch").addEventListener("click",()=>{const on=!document.body.classList.contains("searching");document.body.classList.toggle("searching",on);
+  $("tSearch").setAttribute("aria-pressed",on);if(on)setTimeout(()=>$("q").focus(),30);else{$("q").value="";refresh()}});
+$("tSet").addEventListener("click",()=>{$("sPcloud").style.display=$("pcloudBtn").style.display==="none"?"none":"block";$("setModal").classList.add("on")});
+$("sDone").addEventListener("click",()=>$("setModal").classList.remove("on"));
+$("sCats").addEventListener("click",()=>{$("setModal").classList.remove("on");openCats()});
+$("sPcloud").addEventListener("click",()=>$("pcloudBtn").click());
+$("sLock").addEventListener("click",()=>{$("setModal").classList.remove("on");$("lock").click()});
 
 /* ---------- pCloud ---------- */
 async function connectPcloud(){const t=sessionStorage.getItem("pc-token"),h=sessionStorage.getItem("pc-host");if(!t||!cred)return;
