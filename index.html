@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-05-1520">
+<meta name="build" content="2026-12-05-1530">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -465,7 +465,7 @@ function renderHome(){
   $('hjump').innerHTML=chips.map(function(c){return'<button data-hm="'+esc(c[0])+'">'+esc(c[1])+'</button>'}).join('');$('hjump').hidden=chips.length<2;
   var cnt={},cov={};D.photos.forEach(function(p){(p.people||[]).forEach(function(n){cnt[n]=(cnt[n]||0)+1;if(p.kind!=='video'&&(!cov[n]||(p.taken||'')>(cov[n].taken||'')))cov[n]=p})});
   var ns=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]});
-  $('people').innerHTML=(ns.length?'<h2 class="sect">👥 家人<small style="font-size:.7em;color:var(--soft);font-weight:400">（左右滑）</small></h2><div class="pcards prow">'+ns.map(function(n){return'<button class="pcard" data-pn="'+esc(n)+'">'+(cov[n]?'<img loading="lazy" alt="" src="'+pthumb(cov[n],400)+'">':'<i>👤</i>')+'<b>'+esc(n)+'</b><span>'+cnt[n]+' 張</span></button>'}).join('')+'</div>':'')+'<button class="btn" id="faGo" style="width:100%;margin:6px 0 0;min-height:50px;font-size:.95rem">🔍 幫所有照片認人臉</button><h2 class="sect">📚 相簿</h2>';
+  $('people').innerHTML=(ns.length?'<h2 class="sect">👥 家人<small style="font-size:.7em;color:var(--soft);font-weight:400">（左右滑）</small></h2><div class="pcards prow">'+ns.map(function(n){return'<button class="pcard" data-pn="'+esc(n)+'">'+(cov[n]?'<img loading="lazy" alt="" src="'+pthumb(cov[n],400)+'">':'<i>👤</i>')+'<b>'+esc(n)+'</b><span>'+cnt[n]+' 張</span></button>'}).join('')+'</div>':'')+'<h2 class="sect">📚 相簿</h2>';
   var md=day().slice(5),yr=day().slice(0,4),mem=D.photos.filter(function(p){return p.kind!=='video'&&p.taken&&p.taken.slice(5)===md&&p.taken.slice(0,4)<yr}),mt='去年今天';
   if(!mem.length){var near=function(t){var a=new Date(yr+t.slice(4)+'T00:00:00'),b=new Date(day()+'T00:00:00');return Math.abs(a-b)<=3*864e5};mem=D.photos.filter(function(p){return p.kind!=='video'&&p.taken&&p.taken.slice(0,4)<yr&&near(p.taken)});mt='以前的這幾天'}
   mem.sort(function(a,b){return(b.taken||'').localeCompare(a.taken||'')});
@@ -742,9 +742,11 @@ $('vedit').onclick=function(){var p=list[cur];if(!p)return;
 $('vdel').onclick=function(){var p=list[cur];if(!p)return;ask('確定要刪除這個'+(p.kind==='video'?'影片':'照片')+'嗎？','刪除',function(){closeV();api('deletePhoto',p.id,me()).then(load,function(e){if(e.code!=='auth')done('刪除失敗')})})};
 
 /* ---------- 誰在照片裡 ---------- */
+/* 不再使用的名字：不列出、也不再自動辨識 */
+var HIDE=['GaGa'];
 function allNames(){var s=[];D.albums.forEach(function(a){var n=a.birth&&a.name.replace(/寶寶$/,'').trim();if(n&&s.indexOf(n)<0)s.push(n)});WHO.forEach(function(n){if(s.indexOf(n)<0)s.push(n)});(D.names||[]).forEach(function(n){if(s.indexOf(n)<0)s.push(n)});D.photos.forEach(function(p){(p.people||[]).forEach(function(n){if(s.indexOf(n)<0)s.push(n)})});
   /* 舊的短名字（例如 Sunny、吳健瑜）已經有完整名字（Sunny 吳相霓、Jason 吳健瑜）就不再列出 */
-  return s.filter(function(n){return!s.some(function(m){return m!==n&&m.length>n.length&&m.indexOf(n)>=0})})}
+  return s.filter(function(n){return HIDE.indexOf(n)<0&&!s.some(function(m){return m!==n&&m.length>n.length&&m.indexOf(n)>=0})})}
 function showPeople(p){$('vppl').innerHTML=(p.people&&p.people.length)?'👥 '+p.people.map(function(n){return'<b>'+esc(n)+'</b>'}).join(''):''}
 function savePeople(p,names,scanned){p.people=names;if(scanned)p.scanned=true;return api('setPeople',p.id,names,!!scanned)}
 function peopleForm(p,preset,after){var sel=(preset||p.people||[]).slice(),names=allNames();sel.forEach(function(n){if(names.indexOf(n)<0)names.push(n)});
@@ -765,7 +767,7 @@ function loadFaceApi(){if(FA)return FA;
   FA.catch(function(){FA=null});return FA}
 function enc(d){var b=new Uint8Array(new Float32Array(d).buffer),s='';for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s)}
 function dec(s){var t=atob(s),b=new Uint8Array(t.length);for(var i=0;i<t.length;i++)b[i]=t.charCodeAt(i);return new Float32Array(b.buffer)}
-function loadKnown(force){if(KNOWN&&!force)return Promise.resolve(KNOWN);return api('getFaces').then(function(rows){var by={};rows.forEach(function(r){try{(by[r.n]=by[r.n]||[]).push(dec(r.d))}catch(e){}});KNOWN=Object.keys(by).map(function(n){return new faceapi.LabeledFaceDescriptors(n,by[n])});return KNOWN})}
+function loadKnown(force){if(KNOWN&&!force)return Promise.resolve(KNOWN);return api('getFaces').then(function(rows){var by={};rows.forEach(function(r){if(HIDE.indexOf(r.n)>=0)return;try{(by[r.n]=by[r.n]||[]).push(dec(r.d))}catch(e){}});KNOWN=Object.keys(by).map(function(n){return new faceapi.LabeledFaceDescriptors(n,by[n])});return KNOWN})}
 function guess(desc,limit){var best=null,bd=9;(KNOWN||[]).forEach(function(L){L.descriptors.forEach(function(d){var x=faceapi.euclideanDistance(desc,d);if(x<bd){bd=x;best=L.label}})});return bd<(limit||0.5)?{n:best,d:bd}:null}
 function photoImg(p){return api('getImage',p.id).then(function(r){return new Promise(function(ok,no){var im=new Image();im.onload=function(){ok(im)};im.onerror=no;im.src='data:'+r.mime+';base64,'+r.b64})})}
 function detect(im){return faceapi.detectAllFaces(im,new faceapi.SsdMobilenetv1Options({minConfidence:0.55})).withFaceLandmarks().withFaceDescriptors().then(function(fs){
