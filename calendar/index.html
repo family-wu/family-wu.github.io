@@ -429,7 +429,7 @@ const DEFAULT_CATS=[{id:"annie",name:"Annie",color:"#f2c94c"},{id:"gaga",name:"G
 let root={v:2,days:{},notes:[],cats:DEFAULT_CATS.slice()};
 let newBg="",selKey=null,view=new Date(),openKey=null,newColor="w",filter="all",mode="cal",openNote=null,addCatSel=null;
 view=new Date(view.getFullYear(),view.getMonth(),1);
-let cred=null,version=0,dirty=new Set(),saving=false,saveTimer=null,lastSync=0,hello=null;
+let editGen=new Map(),cred=null,version=0,dirty=new Set(),saving=false,saveTimer=null,lastSync=0,hello=null;
 const CK="annie-cal-cred",DK="annie-cal-cache";
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 function normalize(d){
@@ -479,14 +479,14 @@ function mergeLocal(remote){remote=normalize(remote);
     else if(k.startsWith("n:")){const id=k.slice(2),mine=root.notes.find(n=>n.id===id);remote.notes=remote.notes.filter(n=>n.id!==id);if(mine)remote.notes.push(mine)}}
   return remote}
 async function cacheLocal(){if(store.get(CK))store.set(DK,JSON.stringify({version,blob:await enc(root),dirty:[...dirty]}))}
-function persist(k){dirty.add(k);cacheLocal();clearTimeout(saveTimer);setStatus("儲存中…");saveTimer=setTimeout(save,700)}
+function persist(k){dirty.add(k);editGen.set(k,(editGen.get(k)||0)+1);cacheLocal();clearTimeout(saveTimer);setStatus("儲存中…");saveTimer=setTimeout(save,700)}
 async function save(){if(saving){clearTimeout(saveTimer);saveTimer=setTimeout(save,500);return}
-  if(!dirty.size)return;saving=true;const sending=new Set(dirty);
+  if(!dirty.size)return;saving=true;let okSave=false;const sending=new Map([...dirty].map(k=>[k,editGen.get(k)||0]));
   try{for(let tries=0;tries<4;tries++){
-      try{const r=await api("save",{base:version,blob:await enc(root)});version=r.version;for(const k of sending)dirty.delete(k);synced();syncRem();break}
+      try{const r=await api("save",{base:version,blob:await enc(root)});version=r.version;for(const [k,g] of sending)if((editGen.get(k)||0)===g)dirty.delete(k);okSave=true;synced();syncRem();break}
       catch(e){if(e.message!=="conflict")throw e;root=mergeLocal(await dec(e.data.blob));version=e.data.version;refresh(true)}}}
   catch(e){setStatus(e.message==="wrong_password"?"密碼已變更，請重新登入":"暫時沒網路，恢復後會自動存")}
-  finally{saving=false;cacheLocal();if(dirty.size){clearTimeout(saveTimer);saveTimer=setTimeout(save,8000)}}}
+  finally{saving=false;cacheLocal();if(dirty.size){clearTimeout(saveTimer);saveTimer=setTimeout(save,okSave?700:8000)}}}
 async function pull(){const r=await api("load");root=mergeLocal(await dec(r.blob));version=r.version;if(typeof r.remHash==="string")remHash=r.remHash;refresh(true);synced();cacheLocal();if(dirty.size)save();else syncRem()}
 async function tick(){if(!cred||document.hidden||saving)return;
   try{const r=await api("ping");if(r.version!==version&&!dirty.size)await pull();else if(dirty.size)save();else synced()}
@@ -653,9 +653,12 @@ function newNote(date){const n={id:uid("n"),title:"",body:"",cat:filter!=="all"?
   root.notes.push(n);persist("n:"+n.id);showNote(n.id);setTimeout(()=>{const t=document.querySelector(".ned .ttl");if(t)t.focus()},50)}
 $("newNote").addEventListener("click",()=>newNote(""));
 const noteById=id=>root.notes.find(n=>n.id===id);
+function captureNote(){const n=noteById(openNote),t=$("nTitle"),b=$("nBody");if(!n||!t||!b)return;
+  if(t.value!==n.title||b.value!==n.body){n.title=t.value;n.body=b.value;n.upd=Date.now();persist("n:"+n.id)}}
 function editNote(id,fn,rerender){const n=noteById(id);if(!n)return;fn(n);n.upd=Date.now();persist("n:"+id);renderNotesListOnly();if(rerender)renderEditor()}
 function renderNotesListOnly(){const a=document.activeElement;renderNotes(true);if(a&&document.contains(a))a.focus()}
 function renderEditor(){const ed=$("ned"),n=noteById(openNote);
+  const fa=document.activeElement,keepId=fa&&ed.contains(fa)&&(fa.id==="nTitle"||fa.id==="nBody")?fa.id:null,keepPos=keepId?fa.selectionStart:null;
   if(!n){$("notesView").classList.remove("editing");ed.innerHTML='<p class="empty">選一則記事，或按「新增記事」。</p>';return}
   ed.innerHTML=`<button class="btn back" id="nBack">‹ 回記事列表</button>
     <input class="ttl" id="nTitle" placeholder="標題" value="${esc(n.title)}" aria-label="標題">
@@ -673,18 +676,21 @@ function renderEditor(){const ed=$("ned"),n=noteById(openNote);
     <h3>照片</h3>
     <div class="photos" id="nPh">${n.imgs.map(id=>`<button data-img="${esc(id)}" aria-label="看照片">載入中…</button>`).join("")}
       <label>＋ 加入照片<input type="file" id="nFile" accept="image/*" multiple hidden></label></div>`;
-  for(const id of n.imgs)loadThumb(id)}
+  for(const id of n.imgs)loadThumb(id);
+  if(keepId){const el=$(keepId);if(el){el.focus({preventScroll:true});try{el.setSelectionRange(keepPos,keepPos)}catch(e){}}}}
 $("ned").addEventListener("input",e=>{const id=openNote;
   if(e.target.id==="nTitle")editNote(id,n=>{n.title=e.target.value});
   if(e.target.id==="nBody")editNote(id,n=>{n.body=e.target.value});
   const li=e.target.closest("#nCk li");if(li&&e.target.type==="text"){const i=+li.dataset.i;editNote(id,n=>{if(n.check[i])n.check[i]={...n.check[i],t:e.target.value}})}});
+$("ned").addEventListener("compositionend",e=>{if(e.target.id==="nTitle"||e.target.id==="nBody"||e.target.closest("#nCk li"))e.target.dispatchEvent(new Event("input",{bubbles:true}))});
+$("ned").addEventListener("focusout",e=>{if(e.target.id==="nTitle"||e.target.id==="nBody")captureNote()});
 $("ned").addEventListener("change",e=>{const id=openNote;
   if(e.target.id==="nCat")editNote(id,n=>{n.cat=e.target.value});
   if(e.target.id==="nDate")editNote(id,n=>{n.date=e.target.value||""},true);
   if(e.target.id==="nFile"){addPhotos(id,[...e.target.files]);e.target.value=""}
   const li=e.target.closest("#nCk li");if(li&&e.target.type==="checkbox"){const i=+li.dataset.i;editNote(id,n=>{n.check[i]={...n.check[i],d:e.target.checked}},true)}});
 $("ned").addEventListener("click",e=>{const id=openNote,t=e.target;
-  if(t.id==="nBack"){openNote=null;$("notesView").classList.remove("editing");renderNotes();saveUI();return}
+  if(t.id==="nBack"){captureNote();openNote=null;$("notesView").classList.remove("editing");renderNotes();saveUI();return}
   if(t.id==="nPin")editNote(id,n=>{n.pin=!n.pin},true);
   if(t.id==="nDateClr")editNote(id,n=>{n.date=""},true);
   if(t.dataset&&t.dataset.del!=null){const i=+t.dataset.del;editNote(id,n=>{n.check.splice(i,1)},true)}
@@ -704,7 +710,7 @@ function compress(file){return new Promise((res,rej)=>{const url=URL.createObjec
 async function addPhotos(noteId,files){let ok=0;
   for(const f of files){try{setStatus(`照片上傳中…（${ok+1}/${files.length}）`);const blob=await compress(f);
       const name=uid("img_").toLowerCase().replace(/[^a-z0-9_]/g,"");const data=await encBytes(new Uint8Array(await blob.arrayBuffer()));
-      await api("putFile",{name,data});imgCache[name]=URL.createObjectURL(blob);editNote(noteId,n=>{n.imgs.push(name)},openNote===noteId);ok++}
+      await api("putFile",{name,data});imgCache[name]=URL.createObjectURL(blob);if(openNote===noteId)captureNote();editNote(noteId,n=>{n.imgs.push(name)},openNote===noteId);ok++}
     catch(e){setStatus("照片上傳失敗："+(e.detail||e.message))}}
   if(ok)setStatus(`已加入 ${ok} 張照片`)}
 async function imgUrl(id){if(imgCache[id])return imgCache[id];const r=await api("getFile",{name:id});if(!r.data)throw new Error("找不到照片");
@@ -847,7 +853,9 @@ $("lock").addEventListener("click",()=>lockOut("已鎖定"));
   if(cred){try{await enter()}catch(e){if(e.message==="wrong_password")lockOut("密碼已變更，請重新輸入");else setStatus("暫時沒網路，先顯示這台裝置上的資料")}}
   else showGate()})();
 setInterval(tick,15000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){tick();return}
+  if(!cred)return;try{captureNote();if(openKey)flushQuick()}catch(e){}if(dirty.size){clearTimeout(saveTimer);save()}});
+window.addEventListener("pagehide",()=>{if(!cred)return;try{captureNote()}catch(e){}if(dirty.size)save()});
 window.addEventListener("online",tick);
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 }
