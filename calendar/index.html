@@ -255,9 +255,9 @@ button{cursor:pointer}
   <div class="sh-h"><button class="back-btn" id="back" aria-label="返回月曆">‹</button><div style="flex:1;min-width:0"><h2 id="shTitle"></h2><p id="shSub"></p></div>
     <button class="btn icon done-btn" id="close" aria-label="完成並儲存">✓</button></div>
   <div class="quick"><div class="qh"><span>直接輸入（一行一筆）</span><select id="qCat" aria-label="編輯哪一本行事曆"></select></div>
-    <ul class="qlist" id="qList" aria-label="這天的事項，一行一筆"></ul>
-    <div class="palette" id="palette">顏色</div>
+    <div class="pals"><div class="palette" id="palette">顏色</div>
     <div class="palette" id="palette2">底色</div></div>
+    <ul class="qlist" id="qList" aria-label="這天的事項，一行一筆"></ul></div>
   <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
@@ -372,13 +372,21 @@ body.notes .fab{display:none}
   .qr input[type=text]{height:50px;font-size:18px}
   .qr input[type=text]:focus{background:none}
   .qr.new input[type=checkbox]{visibility:visible;opacity:.45}
-  .palette{margin-top:10px}
 }
 
 /* 長按圓圈拖曳排序 */
 .qr:not(.new) input[type=checkbox]{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .qr.dragging{background:var(--panel);box-shadow:0 6px 20px rgb(0 0 0 / .18);border-radius:12px;position:relative;z-index:2;transform:scale(1.02)}
 .qr.dragging input[type=checkbox]{border-color:var(--gold)}
+
+/* 顏色列放在清單上面，手機上固定在頂端，鍵盤打開也按得到 */
+.pals{margin-bottom:8px}
+@media(max-width:700px){
+  .pals{position:sticky;top:0;z-index:3;background:var(--panel);margin:0 -12px 8px;padding:2px 12px 6px;overflow-x:auto}
+  .pals .palette{padding:4px 2px;gap:7px;flex-wrap:nowrap}
+  .pals .dot{width:30px;height:30px;flex:none}
+  .pals [data-bg]{flex:none}
+}
 </style>
 <script>
 {
