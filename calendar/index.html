@@ -196,7 +196,16 @@ button{cursor:pointer}
 .quick{padding:12px 14px 4px}
 .qh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:var(--gold);margin-bottom:6px}
 .qh select{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:14px}
-#qText{width:100%;min-height:150px;border:1px solid var(--gold);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:16px;line-height:1.7;resize:vertical}
+.qlist{list-style:none;margin:0;padding:6px 8px;border:1px solid var(--gold);border-radius:12px;background:var(--bg);min-height:140px}
+.qr{display:flex;align-items:center;gap:8px;border-bottom:1px dashed color-mix(in srgb,var(--line) 70%,transparent)}
+.qr:last-child{border-bottom:0}
+.qr input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--gold);margin:0}
+.qr input[type=text]{flex:1;min-width:0;height:44px;border:0;background:none;font-size:16px;padding:0 2px;outline:none}
+.qr.done input[type=text]{text-decoration:line-through;opacity:.5}
+.qr.new input[type=checkbox]{visibility:hidden}
+.qr input[type=text]:focus{background:color-mix(in srgb,var(--gold) 8%,transparent);border-radius:6px}
+.more{padding:4px 14px 8px}
+.more summary{font-size:13px;color:var(--mute);cursor:pointer;padding:8px 0;min-height:36px}
 .lh{font-size:13px;color:var(--mute);padding:6px 14px 0}
 .items{flex:none;max-height:none}
 .sheet{overflow:auto}
@@ -205,9 +214,10 @@ button{cursor:pointer}
 .linked button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 6px;border-radius:8px}
 .linked button:hover{background:var(--bg)}
 .add{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.add[hidden]{display:none}
 .add input{flex:1 1 180px;height:44px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 12px;font-size:16px}
 .add select{height:44px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 8px}
-.palette{display:flex;gap:8px;padding:10px 14px 0;align-items:center;font-size:13px;color:var(--mute)}
+.palette{display:flex;gap:8px;padding:10px 2px 4px;align-items:center;font-size:13px;color:var(--mute)}
 .palette .dot[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:2px}
 .empty2{color:var(--mute);font-size:14px;padding:18px 8px}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;display:none;gap:12px;align-items:center;font-size:14px;z-index:40}
@@ -229,11 +239,10 @@ button{cursor:pointer}
   <div class="sh-h"><div style="flex:1"><h2 id="shTitle"></h2><p id="shSub"></p></div>
     <button class="btn icon" id="close" aria-label="關閉">×</button></div>
   <div class="quick"><div class="qh"><span>直接輸入（一行一筆）</span><select id="qCat" aria-label="編輯哪一本行事曆"></select></div>
-    <textarea id="qText" rows="6" placeholder="在這裡打字，一行就是一筆事項" aria-label="直接輸入這天的事項"></textarea></div>
-  <div class="lh">顏色、完成、順序</div>
-  <ol class="items" id="items"></ol>
+    <ul class="qlist" id="qList" aria-label="這天的事項，一行一筆"></ul>
+    <div class="palette" id="palette">顏色</div></div>
+  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details>
   <div class="linked" id="linked"></div>
-  <div class="palette" id="palette">新增的一行用這個顏色</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
@@ -478,12 +487,12 @@ function openDay(k){openKey=k;selKey=k;const d=fromKey(k),l=lunar(d),tm=terms(d.
   $("shSub").textContent=[l?`農曆${l.mName}${l.dName}`:"",fs,tm].filter(Boolean).join(" · ");
   addCatSel=filter!=="all"?filter:(addCatSel&&root.cats.some(c=>c.id===addCatSel)?addCatSel:root.cats[0].id);
   renderItems();$("sheet").classList.add("on");$("veil").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
-  const qt=$("qText");try{qt.focus({preventScroll:true});qt.setSelectionRange(qt.value.length,qt.value.length)}catch(e){}}
-function closeDay(){clearTimeout(qTimer);syncQuick();openKey=null;$("sheet").classList.remove("on");$("veil").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");render()}
+  const nr=document.querySelector("#qList .qr.new input[type=text]");try{nr.focus({preventScroll:true})}catch(e){}}
+function closeDay(){flushQuick();openKey=null;$("sheet").classList.remove("on");$("veil").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");render()}
 const quickCat=()=>filter!=="all"?filter:addCatSel;
 function renderItems(){const all=root.days[openKey]||[];const list=all.map((it,i)=>({it,i})).filter(x=>show(x.it));
   const qc=quickCat();$("qCat").innerHTML=catOptions(qc);$("qCat").style.display=filter==="all"?"":"none";
-  if(document.activeElement!==$("qText"))$("qText").value=all.filter(x=>catId(x.cat)===qc).map(x=>x.t).join("\n");
+  if(!$("qList").contains(document.activeElement))renderQuick();
   $("items").innerHTML=list.length?list.map(({it,i},j)=>`<li class="it" data-i="${i}">
     <span class="no">${j+1}.</span>
     <button class="dot ${esc(it.c||"w")}" data-act="color" aria-label="換顏色"></button>
@@ -497,24 +506,55 @@ function renderItems(){const all=root.days[openKey]||[];const list=all.map((it,i
   $("linked").innerHTML=`<h3>這天的記事</h3>`+ns.map(n=>`<button data-note="${esc(n.id)}"><span class="cdot" style="background:${safeColor(catOf(n.cat).color)}"></span>${esc(n.title||firstLine(n)||"（無標題）")}</button>`).join("")+
     `<button data-note="__new">＋ 新增這天的記事</button>`;
   $("addCat").innerHTML=catOptions(addCatSel)}
-let qTimer=null;
-function syncQuick(){if(!openKey)return;const k=openKey,c=quickCat();
-  const lines=$("qText").value.split("\n").map(x=>x.trim()).filter(Boolean);
-  const all=(root.days[k]||[]).slice(),mine=all.filter(x=>catId(x.cat)===c);
-  if(lines.length===mine.length&&lines.every((t,j)=>t===mine[j].t))return;
-  const firstPos=all.findIndex(x=>catId(x.cat)===c);
-  const others=all.filter(x=>catId(x.cat)!==c);
-  const fresh=lines.map((t,j)=>mine[j]?{...mine[j],t}:{t,c:newColor,d:false,cat:c});
-  const pos=firstPos<0?others.length:all.slice(0,firstPos).filter(x=>catId(x.cat)!==c).length;
-  const list=[...others.slice(0,pos),...fresh,...others.slice(pos)];
-  if(list.length)root.days[k]=list;else delete root.days[k];persist("d:"+k);renderItems();render()}
-$("qText").addEventListener("input",()=>{clearTimeout(qTimer);qTimer=setTimeout(syncQuick,500)});
-$("qText").addEventListener("blur",()=>{clearTimeout(qTimer);syncQuick()});
-$("qCat").addEventListener("change",e=>{syncQuick();addCatSel=e.target.value;$("qText").value="";renderItems()});
+/* ---------- 一行一筆的直接編輯區 ---------- */
+let qTimer=null,lastRow=null;
+function renderQuick(focusIdx,caret){if(!openKey)return;const c=quickCat(),all=root.days[openKey]||[];
+  const rows=all.map((it,i)=>({it,i})).filter(x=>catId(x.it.cat)===c);
+  $("qList").innerHTML=rows.map(({it,i})=>`<li class="qr${it.d?" done":""}" data-i="${i}"><input type="checkbox" ${it.d?"checked":""} aria-label="完成">
+    <input type="text" class="c-${esc(it.c||"w")}" value="${esc(it.t)}" aria-label="事項"></li>`).join("")+
+    `<li class="qr new" data-i="new"><input type="checkbox" tabindex="-1" aria-hidden="true"><input type="text" class="c-${newColor}" placeholder="輸入新事項，按 Enter 換下一行" aria-label="新增事項"></li>`;
+  if(focusIdx!=null){const el=$("qList").querySelector(`.qr[data-i="${focusIdx}"] input[type=text]`);
+    if(el){el.focus({preventScroll:false});const p=caret==null?el.value.length:caret;try{el.setSelectionRange(p,p)}catch(e){}}}}
+function saveDay(k){persist("d:"+k);render();renderItemsListOnly()}
+function renderItemsListOnly(){const keep=$("qList").contains(document.activeElement);if(keep){const f=document.activeElement;renderItems();}else renderItems()}
+function flushQuick(){clearTimeout(qTimer);if(!openKey)return;const k=openKey,list=root.days[k]||[];
+  const cleaned=list.filter(x=>x.t.trim()!=="");if(cleaned.length!==list.length){if(cleaned.length)root.days[k]=cleaned;else delete root.days[k];persist("d:"+k);render()}}
+const rowIdx=el=>{const li=el.closest(".qr");return li?li.dataset.i:null};
+$("qList").addEventListener("focusin",e=>{const r=rowIdx(e.target);if(r!=null)lastRow=r});
+$("qList").addEventListener("input",e=>{if(e.target.type!=="text")return;const r=rowIdx(e.target),k=openKey;if(r==null||!k)return;
+  if(r==="new"){if(e.isComposing||!e.target.value)return;const list=(root.days[k]||[]).slice();list.push({t:e.target.value,c:newColor,d:false,cat:quickCat()});
+    root.days[k]=list;const ni=list.length-1,pos=e.target.selectionStart;persist("d:"+k);render();renderQuick(ni,pos);return}
+  const it=root.days[k]&&root.days[k][+r];if(!it)return;it.t=e.target.value;clearTimeout(qTimer);qTimer=setTimeout(()=>{persist("d:"+k);render()},500)});
+$("qList").addEventListener("compositionend",e=>{if(e.target.type==="text"&&rowIdx(e.target)==="new")e.target.dispatchEvent(new Event("input",{bubbles:true}))});
+$("qList").addEventListener("change",e=>{if(e.target.type!=="checkbox")return;const r=rowIdx(e.target),k=openKey;if(r==null||r==="new")return;
+  const list=root.days[k].slice();list[+r]={...list[+r],d:e.target.checked};root.days[k]=list;persist("d:"+k);render();renderQuick();renderItemsListOnly()});
+$("qList").addEventListener("keydown",e=>{if(e.target.type!=="text"||e.isComposing||e.keyCode===229)return;const r=rowIdx(e.target),k=openKey;if(r==null||!k)return;
+  const rows=[...$("qList").querySelectorAll(".qr")],pos=rows.findIndex(li=>li.dataset.i===r);
+  if(e.key==="Enter"){e.preventDefault();if(r==="new"){return}
+    const list=(root.days[k]||[]).slice(),i=+r,cur=list[i],cut=e.target.selectionStart;
+    const before=e.target.value.slice(0,cut),after=e.target.value.slice(cut);list[i]={...cur,t:before};
+    if(after){list.splice(i+1,0,{t:after,c:cur.c,d:false,cat:cur.cat});root.days[k]=list;persist("d:"+k);render();renderQuick(i+1,0)}
+    else{root.days[k]=list;persist("d:"+k);render();renderQuick("new")}return}
+  if(e.key==="Backspace"&&r!=="new"&&e.target.selectionStart===0&&e.target.selectionEnd===0){
+    const list=(root.days[k]||[]).slice(),i=+r;e.preventDefault();
+    const prev=rows[pos-1]&&rows[pos-1].dataset.i;
+    if(prev!=null&&prev!=="new"){const pi=+prev,keep=list[pi].t.length;list[pi]={...list[pi],t:list[pi].t+list[i].t};list.splice(i,1);
+      root.days[k]=list;persist("d:"+k);render();renderQuick(pi>i?pi-1:pi,keep)}
+    else if(!list[i].t){list.splice(i,1);if(list.length)root.days[k]=list;else delete root.days[k];persist("d:"+k);render();renderQuick("new")}
+    return}
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){const t=rows[pos+(e.key==="ArrowDown"?1:-1)];if(t){e.preventDefault();t.querySelector("input[type=text]").focus()}}});
+$("qList").addEventListener("focusout",e=>{if(e.target.type!=="text")return;setTimeout(()=>{if(!$("qList").contains(document.activeElement)){const before=JSON.stringify(root.days[openKey]||[]);flushQuick();
+  if(JSON.stringify(root.days[openKey]||[])!==before)renderQuick()}},0)});
+$("qCat").addEventListener("change",e=>{flushQuick();addCatSel=e.target.value;renderQuick("new");renderItemsListOnly()});
+/* 顏色：套用到游標所在的那一行；停在新行時，就是下一筆的顏色 */
+$("palette").addEventListener("pointerdown",e=>{if(e.target.closest("[data-c]"))e.preventDefault()});
 function mutate(fn){const k=openKey;const list=(root.days[k]||[]).slice();fn(list);if(list.length)root.days[k]=list;else delete root.days[k];persist("d:"+k);renderItems();render()}
 $("palette").insertAdjacentHTML("beforeend",COLORS.map(([c,n])=>`<button class="dot ${c}" data-c="${c}" aria-label="${n}色" aria-pressed="${c==="w"}"></button>`).join(""));
-$("palette").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;newColor=b.dataset.c;
-  for(const x of $("palette").querySelectorAll("[data-c]"))x.setAttribute("aria-pressed",x===b)});
+$("palette").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;const c=b.dataset.c,k=openKey;
+  if(k&&lastRow!=null&&lastRow!=="new"&&root.days[k]&&root.days[k][+lastRow]){const list=root.days[k].slice(),i=+lastRow;list[i]={...list[i],c};root.days[k]=list;persist("d:"+k);render();
+    const el=$("qList").querySelector(`.qr[data-i="${i}"] input[type=text]`);if(el)el.className="c-"+c;renderItemsListOnly();return}
+  newColor=c;for(const x of $("palette").querySelectorAll("[data-c]"))x.setAttribute("aria-pressed",x===b);
+  const nr=$("qList").querySelector(".qr.new input[type=text]");if(nr){nr.className="c-"+c;nr.focus()}});
 $("addCat").addEventListener("change",e=>{addCatSel=e.target.value});
 $("addForm").addEventListener("submit",e=>{e.preventDefault();const t=$("addInput").value.trim();if(!t||!openKey)return;
   mutate(l=>l.push({t,c:newColor,d:false,cat:$("addCat").value}));$("addInput").value="";$("addInput").focus()});
