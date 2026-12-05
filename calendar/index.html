@@ -283,7 +283,7 @@ button{cursor:pointer}
   <div class="rem-f">
     <label>時間（可不填）<input type="time" id="remTime"></label>
   </div>
-  <p style="font-size:13px;color:var(--mute);margin:0 0 14px">設了鈴鐺的事項，傳「今天」「明天」「後天」「本週」「下週」給「Annie 的秘書」，它就會回覆給你，不算 LINE 額度。這一筆的文字會另外存一份給秘書用（不加密），時間到不會主動通知。</p>
+  <p style="font-size:13px;color:var(--mute);margin:0 0 14px">設了鈴鐺的事項，傳「今天」「明天」「後天」「本週」「下週」給「Annie 的秘書」，它就會回覆，不算 LINE 額度。Annie 那本的事項回覆給你，GaGa 那本的回覆給 GaGa。這一筆的文字會另外存一份給秘書用（不加密），時間到不會主動通知。</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
     <button class="btn danger" id="remDel">取消鈴鐺</button><button class="btn" id="remCancel">關閉</button><button class="btn pri" id="remSave">儲存</button></div>
 </div></div>
@@ -768,8 +768,7 @@ $("remCancel").addEventListener("click",()=>$("remModal").classList.remove("on")
 function remList(){const out=[],today=key(new Date());
   for(const k of Object.keys(root.days).sort()){if(k<today)continue;
     root.days[k].forEach(it=>{const r=it.rem;if(!r||it.d)return;const time=/^\d{2}:\d{2}$/.test(r.time||"")?r.time:"";
-      const c=catOf(it.cat),tag=c.id===root.cats[0].id?"":`[${c.name}] `;
-      out.push({date:k,time:time&&it.t.includes(time)?"":time,text:tag+it.t})})}
+      out.push({date:k,time:time&&it.t.includes(time)?"":time,text:it.t,cat:catOf(it.cat).id})})}
   return out.slice(0,500)}
 function strHash(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))|0;return(h>>>0).toString(36)}
 let remBusy=false;
