@@ -193,6 +193,13 @@ button{cursor:pointer}
 .it select{height:32px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:13px;padding:0 4px}
 .mini{width:32px;height:36px;border:0;background:none;color:var(--mute);border-radius:6px;font-size:15px}
 .mini:hover{background:var(--bg);color:var(--ink)}
+.quick{padding:12px 14px 4px}
+.qh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:var(--gold);margin-bottom:6px}
+.qh select{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:14px}
+#qText{width:100%;min-height:150px;border:1px solid var(--gold);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:16px;line-height:1.7;resize:vertical}
+.lh{font-size:13px;color:var(--mute);padding:6px 14px 0}
+.items{flex:none;max-height:none}
+.sheet{overflow:auto}
 .linked{padding:4px 14px 8px;border-top:1px solid var(--line)}
 .linked h3{font-size:14px;color:var(--gold);margin:8px 0 4px}
 .linked button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 6px;border-radius:8px}
@@ -221,10 +228,13 @@ button{cursor:pointer}
 <aside class="sheet" id="sheet" aria-hidden="true" aria-labelledby="shTitle">
   <div class="sh-h"><div style="flex:1"><h2 id="shTitle"></h2><p id="shSub"></p></div>
     <button class="btn icon" id="close" aria-label="關閉">×</button></div>
+  <div class="quick"><div class="qh"><span>直接輸入（一行一筆）</span><select id="qCat" aria-label="編輯哪一本行事曆"></select></div>
+    <textarea id="qText" rows="6" placeholder="在這裡打字，一行就是一筆事項" aria-label="直接輸入這天的事項"></textarea></div>
+  <div class="lh">顏色、完成、順序</div>
   <ol class="items" id="items"></ol>
   <div class="linked" id="linked"></div>
-  <div class="palette" id="palette">新事項顏色</div>
-  <form class="add" id="addForm"><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
+  <div class="palette" id="palette">新增的一行用這個顏色</div>
+  <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
 <div class="modal" id="catModal"><div class="mbox" role="dialog" aria-labelledby="catH">
@@ -468,22 +478,39 @@ function openDay(k){openKey=k;selKey=k;const d=fromKey(k),l=lunar(d),tm=terms(d.
   $("shSub").textContent=[l?`農曆${l.mName}${l.dName}`:"",fs,tm].filter(Boolean).join(" · ");
   addCatSel=filter!=="all"?filter:(addCatSel&&root.cats.some(c=>c.id===addCatSel)?addCatSel:root.cats[0].id);
   renderItems();$("sheet").classList.add("on");$("veil").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
-  setTimeout(()=>$("addInput").focus(),60)}
-function closeDay(){openKey=null;$("sheet").classList.remove("on");$("veil").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");render()}
-function renderItems(){const list=root.days[openKey]||[];
-  $("items").innerHTML=list.length?list.map((it,i)=>`<li class="it" data-i="${i}">
-    <span class="no">${i+1}.</span>
+  const qt=$("qText");try{qt.focus({preventScroll:true});qt.setSelectionRange(qt.value.length,qt.value.length)}catch(e){}}
+function closeDay(){clearTimeout(qTimer);syncQuick();openKey=null;$("sheet").classList.remove("on");$("veil").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");render()}
+const quickCat=()=>filter!=="all"?filter:addCatSel;
+function renderItems(){const all=root.days[openKey]||[];const list=all.map((it,i)=>({it,i})).filter(x=>show(x.it));
+  const qc=quickCat();$("qCat").innerHTML=catOptions(qc);$("qCat").style.display=filter==="all"?"":"none";
+  if(document.activeElement!==$("qText"))$("qText").value=all.filter(x=>catId(x.cat)===qc).map(x=>x.t).join("\n");
+  $("items").innerHTML=list.length?list.map(({it,i},j)=>`<li class="it" data-i="${i}">
+    <span class="no">${j+1}.</span>
     <button class="dot ${esc(it.c||"w")}" data-act="color" aria-label="換顏色"></button>
     <input type="text" value="${esc(it.t)}" class="c-${esc(it.c||"w")}" data-act="text" aria-label="事項 ${i+1}">
     <select data-act="cat" aria-label="分類">${catOptions(catId(it.cat))}</select>
     <input type="checkbox" data-act="done" ${it.d?"checked":""} aria-label="完成">
     <button class="mini" data-act="up" aria-label="上移">↑</button>
     <button class="mini" data-act="down" aria-label="下移">↓</button>
-    <button class="mini" data-act="del" aria-label="刪除">✕</button></li>`).join(""):`<li class="empty2">這天還沒有事項，從下面輸入第一筆。</li>`;
-  const ns=root.notes.filter(n=>n.date===openKey);
+    <button class="mini" data-act="del" aria-label="刪除">✕</button></li>`).join(""):`<li class="empty2">還沒有事項，在上面的框裡直接打字就會新增。</li>`;
+  const ns=root.notes.filter(n=>n.date===openKey&&show(n));
   $("linked").innerHTML=`<h3>這天的記事</h3>`+ns.map(n=>`<button data-note="${esc(n.id)}"><span class="cdot" style="background:${safeColor(catOf(n.cat).color)}"></span>${esc(n.title||firstLine(n)||"（無標題）")}</button>`).join("")+
     `<button data-note="__new">＋ 新增這天的記事</button>`;
   $("addCat").innerHTML=catOptions(addCatSel)}
+let qTimer=null;
+function syncQuick(){if(!openKey)return;const k=openKey,c=quickCat();
+  const lines=$("qText").value.split("\n").map(x=>x.trim()).filter(Boolean);
+  const all=(root.days[k]||[]).slice(),mine=all.filter(x=>catId(x.cat)===c);
+  if(lines.length===mine.length&&lines.every((t,j)=>t===mine[j].t))return;
+  const firstPos=all.findIndex(x=>catId(x.cat)===c);
+  const others=all.filter(x=>catId(x.cat)!==c);
+  const fresh=lines.map((t,j)=>mine[j]?{...mine[j],t}:{t,c:newColor,d:false,cat:c});
+  const pos=firstPos<0?others.length:all.slice(0,firstPos).filter(x=>catId(x.cat)!==c).length;
+  const list=[...others.slice(0,pos),...fresh,...others.slice(pos)];
+  if(list.length)root.days[k]=list;else delete root.days[k];persist("d:"+k);renderItems();render()}
+$("qText").addEventListener("input",()=>{clearTimeout(qTimer);qTimer=setTimeout(syncQuick,500)});
+$("qText").addEventListener("blur",()=>{clearTimeout(qTimer);syncQuick()});
+$("qCat").addEventListener("change",e=>{syncQuick();addCatSel=e.target.value;$("qText").value="";renderItems()});
 function mutate(fn){const k=openKey;const list=(root.days[k]||[]).slice();fn(list);if(list.length)root.days[k]=list;else delete root.days[k];persist("d:"+k);renderItems();render()}
 $("palette").insertAdjacentHTML("beforeend",COLORS.map(([c,n])=>`<button class="dot ${c}" data-c="${c}" aria-label="${n}色" aria-pressed="${c==="w"}"></button>`).join(""));
 $("palette").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;newColor=b.dataset.c;
