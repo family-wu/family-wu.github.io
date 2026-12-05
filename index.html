@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-05-2015">
+<meta name="build" content="2026-12-05-2020">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -593,7 +593,7 @@ function closeV(){var last=cur;$('viewer').classList.remove('on','full');$('vbox
   /* 回到相簿時，停在剛剛看的那一張，並用黃框標出來 */
   var el=last>=0&&document.querySelector('#album .ph[data-i="'+last+'"]');if(el){[].forEach.call(document.querySelectorAll('#album .ph.lastv'),function(x){x.classList.remove('lastv')});el.classList.add('lastv');var r=el.getBoundingClientRect();if(r.top<80||r.bottom>innerHeight-90)el.scrollIntoView({block:'center'})}setTimeout(topUpd,50)}
 /* 照片大小：大（2 欄）、中（3 欄）、小（4 欄），會記住 */
-var GSZL={2:'🔍 照片：大',3:'🔍 照片：中',4:'🔍 照片：小'},gsz=+store.get('gsz')||3;
+var GSZL={2:'🔍 瀏覽照片大小：大',3:'🔍 瀏覽照片大小：中',4:'🔍 瀏覽照片大小：小'},gsz=+store.get('gsz')||3;
 function setGsz(n){gsz=n;document.body.classList.remove('gs2','gs4');if(n!==3)document.body.classList.add('gs'+n);store.set('gsz',String(n));var b=$('gsz');if(b)b.textContent=GSZL[n]}
 setGsz(gsz);
 /* 回到最上面：往下滑超過一個多畫面才出現，也顯示現在看到第幾張 */
