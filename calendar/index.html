@@ -581,7 +581,7 @@ $("qList").addEventListener("input",e=>{if(e.target.type!=="text")return;const r
   if(r==="new"){if(qComposing||e.isComposing||!e.target.value)return;const list=(root.days[k]||[]).slice();list.push({t:e.target.value,c:newColor,bg:newBg,d:false,cat:quickCat()});
     root.days[k]=list;const ni=list.length-1;persist("d:"+k);render();
     /* 原地把「新增」這一行變成正式的一行，不重畫，注音選字才不會被打斷 */
-    const li=e.target.closest(".qr");li.dataset.i=ni;li.classList.remove("new");
+    const li=e.target.closest(".qr");li.dataset.i=ni;li.classList.remove("new");lastRow=String(ni);
     const cb=li.querySelector("input[type=checkbox]");cb.removeAttribute("tabindex");cb.removeAttribute("aria-hidden");cb.setAttribute("aria-label","完成");
     e.target.setAttribute("aria-label","事項");e.target.removeAttribute("placeholder");
     li.insertAdjacentHTML("beforeend",`<button class="bell" data-rem="${ni}" aria-label="讓秘書查得到">${BELL_SVG}</button>`);
