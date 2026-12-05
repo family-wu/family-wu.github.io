@@ -374,6 +374,11 @@ body.notes .fab{display:none}
   .qr.new input[type=checkbox]{visibility:visible;opacity:.45}
   .palette{margin-top:10px}
 }
+
+/* 長按圓圈拖曳排序 */
+.qr:not(.new) input[type=checkbox]{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.qr.dragging{background:var(--panel);box-shadow:0 6px 20px rgb(0 0 0 / .18);border-radius:12px;position:relative;z-index:2;transform:scale(1.02)}
+.qr.dragging input[type=checkbox]{border-color:var(--gold)}
 </style>
 <script>
 {
@@ -759,6 +764,30 @@ function toast(msg,undo){$("toastMsg").textContent=msg;toastUndo=undo;$("toastBt
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$("toast").classList.remove("on");toastUndo=null},7000)}
 $("toastBtn").addEventListener("click",()=>{if(toastUndo)toastUndo();toastUndo=null;$("toast").classList.remove("on")});
 $("back").addEventListener("click",()=>closeDay());
+/* ---------- 長按圓圈，上下拖曳換順序 ---------- */
+{let drag=null,suppress=false;
+ const endDrag=commit=>{if(!drag)return;clearTimeout(drag.timer);const d=drag;drag=null;
+   if(!d.on)return;d.li.classList.remove("dragging");suppress=true;setTimeout(()=>{suppress=false},400);
+   if(!commit||!openKey){renderQuick();return}
+   const k=openKey,list=(root.days[k]||[]).slice(),order=[...$("qList").querySelectorAll(".qr:not(.new)")].map(li=>+li.dataset.i);
+   const slots=order.slice().sort((a,b)=>a-b),items=order.map(i=>list[i]);
+   if(order.every((v,j)=>v===slots[j])){renderQuick();return}
+   slots.forEach((pos,j)=>{list[pos]=items[j]});root.days[k]=list;persist("d:"+k);render();renderQuick()};
+ $("qList").addEventListener("pointerdown",e=>{const cb=e.target.closest(".qr:not(.new) input[type=checkbox]");if(!cb)return;
+   const li=cb.closest(".qr");drag={li,cb,y:e.clientY,on:false,id:e.pointerId,
+     timer:setTimeout(()=>{if(!drag)return;drag.on=true;flushQuick();try{cb.setPointerCapture(drag.id)}catch(x){}
+       li.classList.add("dragging");try{navigator.vibrate&&navigator.vibrate(15)}catch(x){}},420)}});
+ $("qList").addEventListener("pointermove",e=>{if(!drag)return;
+   if(!drag.on){if(Math.abs(e.clientY-drag.y)>10)endDrag(false);return}
+   e.preventDefault();const li=drag.li;
+   const prev=li.previousElementSibling,next=li.nextElementSibling;
+   if(prev&&e.clientY<prev.getBoundingClientRect().top+prev.offsetHeight/2)$("qList").insertBefore(li,prev);
+   else if(next&&!next.classList.contains("new")&&e.clientY>next.getBoundingClientRect().top+next.offsetHeight/2)$("qList").insertBefore(next,li)},{passive:false});
+ $("qList").addEventListener("pointerup",()=>endDrag(true));
+ $("qList").addEventListener("pointercancel",()=>endDrag(false));
+ $("qList").addEventListener("contextmenu",e=>{if(e.target.closest(".qr input[type=checkbox]"))e.preventDefault()});
+ $("qList").addEventListener("click",e=>{if(suppress&&e.target.closest("input[type=checkbox]")){e.preventDefault();e.stopPropagation()}},true);}
+
 $("grid").addEventListener("click",e=>{const d=e.target.closest(".day");if(d)openDay(d.dataset.k)});
 $("grid").addEventListener("keydown",e=>{const d=e.target.closest(".day");if(d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openDay(d.dataset.k)}});
 $("close").addEventListener("click",closeDay);$("veil").addEventListener("click",closeDay);
