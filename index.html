@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-05-1530">
+<meta name="build" content="2026-12-05-2015">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -110,6 +110,14 @@ body.picking #album .ph{outline:3px dashed var(--line)}body.picking #album .ph.p
 .pcard img,.pcard i{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--sky);font-style:normal;font-size:3rem;line-height:1;display:grid;place-items:center}
 .pcard b{display:block;font-size:1.1rem;padding:8px 6px 0}.pcard span{display:block;color:var(--soft);font-size:.8rem;padding:0 6px 10px}
 .dayh{font-size:1rem;margin:14px 4px 8px;color:var(--soft)}
+/* 回到最上面＋看到第幾張 */
+#toTop{position:fixed;left:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:15;display:none;flex-direction:column;align-items:center;justify-content:center;min-width:76px;min-height:64px;padding:6px 14px;border-radius:999px;border:2px solid var(--line);background:var(--paper);color:var(--ink);font:700 1rem "Noto Sans TC",sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer;line-height:1.2}
+#toTop.on{display:flex}#toTop small{font-weight:400;font-size:.75rem;color:var(--soft)}body.picking #toTop{bottom:calc(92px + env(safe-area-inset-bottom))}
+/* 照片大小：大、中、小 */
+.jump .gsz{background:#fff3c4;border-color:#d9a400}
+body.gs2 #one .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}body.gs4 #one .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,130px),1fr));gap:8px}
+@media(max-width:520px){body.gs2 #one .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}body.gs4 #one .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}body.gs4 #one .ph span,body.gs4 #one .ph .cb{display:none}}
+.ph.lastv{outline:4px solid #d9a400;outline-offset:2px}
 .sres h2{font:900 1.2rem "Noto Sans TC",sans-serif;margin:18px 0 10px}
 .add-al{border:3px dashed var(--line);background:transparent;box-shadow:none;min-height:180px;display:grid;place-items:center;font:900 1.15rem "Noto Sans TC",sans-serif;color:var(--soft)}
 /* 相簿內 */
@@ -302,8 +310,9 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
       <button class="btn" id="pickBtn">🧩 選照片做拼貼圖</button>
     </div>
   </header>
-  <nav class="jump" id="jump" aria-label="跳到月份" hidden></nav>
+  <nav class="jump" id="jump" aria-label="照片大小、跳到月份" hidden></nav>
   <main id="album"></main>
+  <button id="toTop" type="button" aria-label="回到最上面">⬆ 最上面<small id="toTopN"></small></button>
   <section class="wishes">
     <div class="in">
       <h2 id="wTitle">留言</h2>
@@ -537,15 +546,15 @@ function renderAlbum(){if(!A)return;
       var ages=A.birth?g.items.map(function(i){return months(A.birth,list[i].taken)}).filter(function(m){return m!==null}):[];
       var age='';if(ages.length){var lo=Math.min.apply(null,ages),hi=Math.max.apply(null,ages);age=hi<0?'出生之前':(lo===hi?label(lo):label(Math.max(lo,0))+'～'+label(hi))}
       html+='<section class="month" id="m'+esc(g.ym)+'"><h2>'+(mo?mo+' 月':'其他')+'<small>'+(age?esc(age)+'・':'')+g.items.length+' 個</small></h2><div class="grid">';
-      var lastD=null;
+      var lastD=null;g.multi=g.items.length>12&&g.items.some(function(j){return list[j].taken!==list[g.items[0]].taken});
       g.items.forEach(function(i){var p=list[i];
-        if(P&&p.taken&&p.taken!==lastD){lastD=p.taken;var dn=g.items.filter(function(j){return list[j].taken===p.taken}).length,dd=new Date(p.taken+'T00:00:00');html+='</div><h3 class="dayh">'+(dd.getMonth()+1)+'/'+dd.getDate()+'（'+'日一二三四五六'.charAt(dd.getDay())+'）・'+dn+' 個</h3><div class="grid">'}
+        if((P||g.multi)&&p.taken&&p.taken!==lastD){lastD=p.taken;var dn=g.items.filter(function(j){return list[j].taken===p.taken}).length,dd=new Date(p.taken+'T00:00:00');html+='</div><h3 class="dayh">'+(dd.getMonth()+1)+'/'+dd.getDate()+'（'+'日一二三四五六'.charAt(dd.getDay())+'）・'+dn+' 個</h3><div class="grid">'}
         var pc=(D.comments||[]).filter(function(c){return c.p===p.id}),nc=pc.filter(function(c){return!c.like}).length,nl=pc.length-nc;
         html+='<button class="ph" data-i="'+i+'">'+(nc||nl?'<b class="cb">'+(nc?'💬 '+nc:'')+(nc&&nl?' ':'')+(nl?'❤️ '+nl:'')+'</b>':'')+'<img loading="lazy" alt="'+esc(p.caption||'照片')+'" src="'+pthumb(p,600)+'" onerror="this.style.opacity=.3">'+(p.kind==='video'?'<b class="vb">▶ 影片</b>':'')+(p.caption?'<span>'+esc(p.caption)+'</span>':'')+'</button>'});
       html+='</div></section>'});
     $('album').innerHTML=html;
-    $('jump').innerHTML=groups.map(function(g){return'<button data-ym="'+esc(g.ym)+'">'+esc(g.ym.length===7?g.ym.slice(0,4)+' 年 '+(+g.ym.slice(5))+' 月':g.ym)+'</button>'}).join('');
-    $('jump').hidden=groups.length<2;}
+    $('jump').innerHTML='<button class="gsz" id="gsz">'+GSZL[gsz]+'</button>'+(groups.length<2?'':groups.map(function(g){return'<button data-ym="'+esc(g.ym)+'">'+esc(g.ym.length===7?g.ym.slice(0,4)+' 年 '+(+g.ym.slice(5))+' 月':g.ym)+'</button>'}).join(''));
+    $('jump').hidden=false;}
   var w=D.wishes.filter(function(x){return x.album===A.id}).sort(function(a,b){return b.at-a.at});
   if(picking)setTimeout(pkUpd,0);
   if(openAfter){var k=-1;list.forEach(function(p,j){if(p.id===openAfter)k=j});openAfter=null;if(k>=0)setTimeout(function(){show(k)},60)}
@@ -580,8 +589,20 @@ function show(i){var p=list[i];if(!p){closeV();return}cur=i;
 function vtoggle(btn,box){box.hidden=!box.hidden;btn.setAttribute('aria-expanded',!box.hidden);if(!box.hidden)setTimeout(function(){box.scrollIntoView({block:'nearest',behavior:'smooth'})},50)}
 $('vtc').onclick=function(){vtoggle(this,$('vcmt'))};$('vtm').onclick=function(){vtoggle(this,$('vext'))};
 $('vbox').addEventListener('click',function(e){if(e.target.tagName==='IMG')$('viewer').classList.toggle('full')});
-function closeV(){$('viewer').classList.remove('on','full');$('vbox').innerHTML='';document.body.style.overflow='';cur=-1}
-$('jump').addEventListener('click',function(e){var b=e.target.closest('[data-ym]');if(!b)return;var t=document.getElementById('m'+b.dataset.ym);if(t)t.scrollIntoView({behavior:'smooth'})});
+function closeV(){var last=cur;$('viewer').classList.remove('on','full');$('vbox').innerHTML='';document.body.style.overflow='';cur=-1;
+  /* 回到相簿時，停在剛剛看的那一張，並用黃框標出來 */
+  var el=last>=0&&document.querySelector('#album .ph[data-i="'+last+'"]');if(el){[].forEach.call(document.querySelectorAll('#album .ph.lastv'),function(x){x.classList.remove('lastv')});el.classList.add('lastv');var r=el.getBoundingClientRect();if(r.top<80||r.bottom>innerHeight-90)el.scrollIntoView({block:'center'})}setTimeout(topUpd,50)}
+/* 照片大小：大（2 欄）、中（3 欄）、小（4 欄），會記住 */
+var GSZL={2:'🔍 照片：大',3:'🔍 照片：中',4:'🔍 照片：小'},gsz=+store.get('gsz')||3;
+function setGsz(n){gsz=n;document.body.classList.remove('gs2','gs4');if(n!==3)document.body.classList.add('gs'+n);store.set('gsz',String(n));var b=$('gsz');if(b)b.textContent=GSZL[n]}
+setGsz(gsz);
+/* 回到最上面：往下滑超過一個多畫面才出現，也顯示現在看到第幾張 */
+function topUpd(){var b=$('toTop'),on=scrollY>innerHeight*1.2&&!$('viewer').classList.contains('on');b.classList.toggle('on',on);if(!on)return;
+  var n='';if(!$('one').hidden&&list.length){var ps=document.querySelectorAll('#album .ph'),k=0;for(var i=0;i<ps.length;i++){if(ps[i].getBoundingClientRect().top>innerHeight*.5)break;k=i+1}n=k+' / '+list.length+' 張'}
+  $('toTopN').textContent=n;$('toTopN').hidden=!n}
+var topT=0;window.addEventListener('scroll',function(){if(!topT)topT=setTimeout(function(){topT=0;topUpd()},120)},{passive:true});
+$('toTop').onclick=function(){scrollTo({top:0,behavior:'smooth'})};
+$('jump').addEventListener('click',function(e){if(e.target.closest('#gsz')){setGsz(gsz===3?2:gsz===2?4:3);return}var b=e.target.closest('[data-ym]');if(!b)return;var t=document.getElementById('m'+b.dataset.ym);if(t)t.scrollIntoView({behavior:'smooth'})});
 $('album').addEventListener('click',function(e){var b=e.target.closest('.ph');if(!b)return;if(picking){pickToggle(b);return}show(+b.dataset.i)});
 $('vprev').onclick=function(){show(cur-1)};$('vnext').onclick=function(){show(cur+1)};$('vclose').onclick=closeV;
 var sx=null;$('viewer').addEventListener('touchstart',function(e){sx=e.touches[0].clientX},{passive:true});
