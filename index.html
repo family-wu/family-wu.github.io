@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-06-1700">
+<meta name="build" content="2026-12-06-1720">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -381,10 +381,11 @@ var LIFF_ID='2012799851-mzkQQKAl';
 function api(fn){var args=[].slice.call(arguments,1);return apiT(0,fn,args)}
 function apiR(ms,fn,args,n){var k=0;return(function go(){k++;return apiT(ms,fn,args).catch(function(e){if(k<n&&(!e||(e.code!=='auth'&&e.code!=='notmember')))return go();throw e})})()}
 /* 有時候網路請求會卡住不動：上傳時設時間上限，卡住就重新送 */
-function apiT(ms,fn,args){var ac=ms&&window.AbortController?new AbortController():null,tm=ac?setTimeout(function(){ac.abort()},ms):0;
-  return fetch(API,{method:'POST',body:JSON.stringify({session:store.get('session')||'',fn:fn,args:args}),signal:ac?ac.signal:undefined})
-    .then(function(r){return r.json()})
-    .then(function(j){clearTimeout(tm);if(j.ok)return j.data;
+function apiT(ms,fn,args){var ac=ms&&window.AbortController?new AbortController():null,tm=0;
+  var req=fetch(API,{method:'POST',body:JSON.stringify({session:store.get('session')||'',fn:fn,args:args}),signal:ac?ac.signal:undefined}).then(function(r){return r.json()});
+  /* 有些瀏覽器外掛會讓「取消」沒有作用，所以另外用計時器判定逾時 */
+  if(ms)req=Promise.race([req,new Promise(function(_,rej){tm=setTimeout(function(){try{ac&&ac.abort()}catch(e){}rej(new Error('逾時'))},ms)})]);
+  return req.then(function(j){clearTimeout(tm);if(j.ok)return j.data;
       if(j.code==='auth'||j.code==='notmember'){store.del('session');showLock(j.code==='notmember'?'你不在吳家 LINE 群組裡，請先請家人把你加進吳家群組，再重新登入。':(j.error&&/密碼/.test(j.error)?j.error:'請重新登入。'))}
       var e=new Error(j.error||'失敗');e.code=j.code;throw e})}
 
@@ -754,7 +755,7 @@ $('file').onchange=function(e){var files=[].slice.call(e.target.files);e.target.
     if(isV&&f.size>300*1024*1024){big++;next();return}
     takenOf(f).then(function(taken){
       if(isV)return sendVideo(f,taken,who,album,bar);
-      return shrink(f).then(function(url){var tries=0;return(function go(){tries++;return apiT(60000,'uploadPhoto',[url,album,taken,'',who]).catch(function(e){if(tries<4&&(!e||e.code!=='auth'))return go();throw e})})()})
+      return shrink(f).then(function(url){var tries=0;return(function go(){tries++;return apiT(20000,'uploadPhoto',[url,album,taken,'',who]).catch(function(e){if(tries<8&&(!e||e.code!=='auth'))return go();throw e})})()})
     }).then(function(){ok++;next()},function(){next()})})()};
 
 /* ---------- 修改 / 刪除照片 ---------- */
