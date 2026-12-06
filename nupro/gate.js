@@ -1,5 +1,5 @@
 /* ===== NuPro 系統：登入、加密資料庫、附件（取代 Claude 版的雲端資料庫） ===== */
-const NP = { GAS_URL: '__GAS_URL__', LS: 'nupro:main', ITER: 310000, IDLE_MIN: 30, REMEMBER_DAYS: 30 };
+const NP = { GAS_URL: 'https://script.google.com/macros/s/AKfycbySLakF9bJgglywgZbc7Kelc-QvWannkFEqdexZWm995yLK7hoYAcYGeW6Sfz8EZG1V/exec', LS: 'nupro:main', ITER: 310000, IDLE_MIN: 30, REMEMBER_DAYS: 30 };
 const G = { appKey: null, salt: null, iter: NP.ITER, key: null, hash: null, vault: null, ready: null, readyRes: null, subs: {}, q: Promise.resolve(), blobs: {}, last: Date.now() };
 G.ready = new Promise(r => G.readyRes = r);
 const COLLS = ['orders', 'products', 'customers', 'stock', 'stockLog'];
