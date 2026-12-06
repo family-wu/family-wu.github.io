@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-06-1640">
+<meta name="build" content="2026-12-06-1700">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -379,6 +379,7 @@ var SHARE='<svg class="share-ico" viewBox="0 0 24 24" fill="none" stroke="#1d6fd
 /* ---------- 和後台溝通（每次帶 LINE 登入憑證） ---------- */
 var LIFF_ID='2012799851-mzkQQKAl';
 function api(fn){var args=[].slice.call(arguments,1);return apiT(0,fn,args)}
+function apiR(ms,fn,args,n){var k=0;return(function go(){k++;return apiT(ms,fn,args).catch(function(e){if(k<n&&(!e||(e.code!=='auth'&&e.code!=='notmember')))return go();throw e})})()}
 /* 有時候網路請求會卡住不動：上傳時設時間上限，卡住就重新送 */
 function apiT(ms,fn,args){var ac=ms&&window.AbortController?new AbortController():null,tm=ac?setTimeout(function(){ac.abort()},ms):0;
   return fetch(API,{method:'POST',body:JSON.stringify({session:store.get('session')||'',fn:fn,args:args}),signal:ac?ac.signal:undefined})
@@ -565,7 +566,7 @@ function renderAlbum(){if(!A)return;
 
 var busy=false;
 function load(){if(busy||!store.get('session'))return;busy=true;
-  api('getData').then(function(d){busy=false;D=d;loaded=true;route();if(cur>=0)show(Math.min(cur,list.length-1))},
+  apiR(25000,'getData',[],4).then(function(d){busy=false;D=d;loaded=true;route();if(cur>=0)show(Math.min(cur,list.length-1))},
     function(e){busy=false;if(e.code!=='auth'&&e.code!=='notmember')done('網路不穩，請按「重新整理」')})}
 
 /* ---------- 看照片 ---------- */
