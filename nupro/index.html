@@ -1,0 +1,1179 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>NuPro 系統</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-512.png">
+<meta name="theme-color" content="#1f5f8b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="NuPro"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>NuPro 訂單追蹤</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&family=Archivo:wght@600;800&display=swap">
+<style>
+/* Layout: ledger-style work board — summary strip, one row per order with four stage cells, side sheet editor with tabs; documents rendered on paper */
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --sunk:#e8ecf0; --line:#d5dbe2;
+  --fg:#18212b; --muted:#5d6b7a; --accent:#1f5f8b; --accent-ink:#ffffff;
+  --idle:#8a96a3; --idle-bg:#eceff2; --work:#9a5b00; --work-bg:#fff1d6;
+  --go:#1d5f9c; --go-bg:#e1eefa; --done:#1e7a46; --done-bg:#dff3e6; --bad:#b3261e; --bad-bg:#fbe3e1;
+  --scrim:rgba(10,15,20,.45);
+  /* paper stays paper in both themes: documents are printed artifacts */
+  --paper:#ffffff; --ink:#000000; --paper-line:#000000; --paper-head:#e8ecf0;
+  --f-display:"Archivo","Noto Sans TC",system-ui,sans-serif;
+  --f-body:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f141a; --surface:#171e26; --sunk:#1f2832; --line:#2c3743; --fg:#e3e9ef; --muted:#93a2b1; --accent:#6aaee0; --accent-ink:#0b1620;
+  --idle:#8794a2; --idle-bg:#232c36; --work:#f0b75a; --work-bg:#3a2c12; --go:#7cb8ec; --go-bg:#16314a; --done:#6fd39a; --done-bg:#143523;
+  --bad:#f28b82; --bad-bg:#43201d; --scrim:rgba(0,0,0,.6); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f141a; --surface:#171e26; --sunk:#1f2832; --line:#2c3743; --fg:#e3e9ef; --muted:#93a2b1; --accent:#6aaee0; --accent-ink:#0b1620;
+  --idle:#8794a2; --idle-bg:#232c36; --work:#f0b75a; --work-bg:#3a2c12; --go:#7cb8ec; --go-bg:#16314a; --done:#6fd39a; --done-bg:#143523;
+  --bad:#f28b82; --bad-bg:#43201d; --scrim:rgba(0,0,0,.6); color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.5}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:20px;padding-block:24px 64px;display:flex;flex-direction:column;gap:20px}
+@media (max-width:480px){.wrap{padding-inline:16px}}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font-family:var(--f-display);font-weight:800;font-size:26px;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1 small{display:block;font-family:var(--f-body);font-weight:400;font-size:13px;color:var(--muted);letter-spacing:0;margin-top:2px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:7px 14px}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:500}
+button.danger{color:var(--bad);border-color:var(--bad)}
+button.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+button.sm{padding:4px 10px;font-size:12.5px}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
+.kpi{padding:12px 16px;border-right:1px solid var(--line);min-width:0}
+.kpi:last-child{border-right:0}
+.kpi .lab{font-size:12px;color:var(--muted);letter-spacing:.04em}
+.kpi .num{font-family:var(--f-display);font-weight:600;font-size:24px;font-variant-numeric:tabular-nums;line-height:1.2;overflow-wrap:anywhere}
+.kpi .sub{font-size:12px;color:var(--muted);font-family:var(--f-mono)}
+.kpi.warn .num{color:var(--work)} .kpi.alert .num{color:var(--bad)}
+@media (max-width:820px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{border-bottom:1px solid var(--line)}.kpi:nth-child(2n){border-right:0}}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border-radius:999px;padding:5px 12px;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.chip .c{font-family:var(--f-mono);font-size:12px;opacity:.75;margin-left:4px}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 9px;width:100%;min-width:0}
+textarea{resize:vertical;line-height:1.45}
+.search{max-width:280px}
+.board{border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(130px,1fr) repeat(4,minmax(118px,.9fr));gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+.row.head{border-top:0;background:var(--sunk);font-size:12px;color:var(--muted);letter-spacing:.05em;padding-block:8px}
+.row.flagged{box-shadow:inset 3px 0 0 var(--bad)}
+.who{min-width:0;cursor:pointer}
+.who .pi{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.who .client{font-weight:700;overflow-wrap:anywhere}
+.who:hover .client{color:var(--accent);text-decoration:underline}
+.who .flags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.flag{font-size:11px;color:var(--bad);background:var(--bad-bg);border-radius:4px;padding:1px 6px}
+.flag.type{color:var(--go);background:var(--go-bg)} .flag.sample{color:var(--muted);background:var(--sunk)}
+.goods{min-width:0;font-size:13px}
+.goods .amt{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:13px}
+.goods .items{color:var(--muted);overflow-wrap:anywhere}
+.stage{min-width:0;display:flex;flex-direction:column;gap:3px}
+.stage .mlab{display:none;font-size:11px;color:var(--muted)}
+.stage select{appearance:none;-webkit-appearance:none;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:500;border:1px solid transparent;cursor:pointer}
+.stage .meta{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.s-idle{background:var(--idle-bg)!important;color:var(--idle)!important} .s-work{background:var(--work-bg)!important;color:var(--work)!important}
+.s-go{background:var(--go-bg)!important;color:var(--go)!important} .s-done{background:var(--done-bg)!important;color:var(--done)!important}
+.s-bad{background:var(--bad-bg)!important;color:var(--bad)!important}
+@media (max-width:900px){.row.head{display:none}.row{grid-template-columns:repeat(2,minmax(0,1fr))}.who,.goods{grid-column:1/-1}.stage .mlab{display:block}}
+.empty{padding:40px 20px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:10px;align-items:center}
+.empty strong{color:var(--fg);font-size:15px}
+.status-line{font-size:12px;color:var(--muted)}
+/* sheet */
+.scrim{position:fixed;inset:0;background:var(--scrim);display:flex;justify-content:flex-end;z-index:20}
+.sheet{background:var(--bg);width:min(900px,100%);height:100%;overflow-y:auto;padding-inline:20px;padding-block:calc(14px + env(safe-area-inset-top,0px)) calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;border-left:1px solid var(--line)}
+@media (max-width:480px){.sheet{padding-inline:12px}}
+.sheet-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.sheet-head h2{font-family:var(--f-display);font-size:20px;margin:0;overflow-wrap:anywhere;min-width:0}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);position:sticky;top:calc(-14px - env(safe-area-inset-top,0px));background:var(--bg);z-index:2;padding-top:4px}
+.tab{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted);padding:8px 12px;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent);font-weight:700}
+.pane{display:flex;flex-direction:column;gap:14px}
+fieldset{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:12px 14px 14px;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+legend{font-weight:700;font-size:13px;padding:0 6px;letter-spacing:.04em}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+.c2{grid-column:span 2} .full{grid-column:1/-1}
+@media (max-width:640px){fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.calc{grid-column:1/-1;font-family:var(--f-mono);font-size:12.5px;color:var(--fg);background:var(--sunk);border-radius:6px;padding:6px 10px;overflow-wrap:anywhere}
+.hint{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.item{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:10px 12px 12px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.item.charge{background:var(--sunk)}
+.item .ihead{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.item .ihead strong{color:var(--fg);font-size:13px}
+@media (max-width:640px){.item{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar select{width:auto;max-width:100%}
+.doclist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.docrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 14px;border-top:1px solid var(--line)}
+.docrow:first-child{border-top:0}
+.docrow .dn{font-weight:500}
+.warnbox{border:1px solid var(--work);background:var(--work-bg);color:var(--work);border-radius:8px;padding:8px 12px;font-size:13px}
+.preview{border:1px solid var(--line);border-radius:8px;background:var(--sunk);padding:12px;overflow:hidden;display:flex;flex-direction:column;gap:12px;align-items:center}
+.pvwrap{position:relative;flex:none;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.pvwrap>.dp{position:absolute;left:0;top:0;transform-origin:0 0}
+.sheet-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom,0px));background:var(--bg);padding-block:10px;border-top:1px solid var(--line)}
+.confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--bad)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:6px;font-size:13px;z-index:40;max-width:calc(100% - 32px)}
+.mlist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.mrow{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 14px;border-top:1px solid var(--line);cursor:pointer;flex-wrap:wrap}
+.mrow:first-child{border-top:0}
+.mrow:hover{background:var(--sunk)} .mrow[aria-current="true"]{background:var(--go-bg)}
+.mrow .mk{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.upbtn{display:inline-flex;align-items:center;cursor:pointer;border-radius:6px;background:var(--accent);color:var(--accent-ink);padding:6px 14px;font-size:13px;font-weight:500;flex-direction:row}
+.upbtn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.fgroup{display:flex;flex-direction:column;gap:8px}
+.fgroup h3{margin:6px 0 0;font-size:13px;letter-spacing:.04em;color:var(--muted);font-weight:700}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.fcard{border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.fthumb{aspect-ratio:4/3;background:var(--sunk);display:flex;align-items:center;justify-content:center;cursor:pointer;border:0;border-radius:0;padding:0;width:100%;max-width:100%}
+.fthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.fthumb .pdf{font-family:var(--f-display);font-weight:800;font-size:22px;color:var(--muted)}
+.fmeta{padding:6px 8px;font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;gap:4px;min-width:0}
+.fmeta .fn{color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fmeta .bar{gap:4px}
+.dom-only{display:none}
+.is-dom .dom-only{display:flex}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:50;display:flex;flex-direction:column;padding-block:env(safe-area-inset-top,0px) env(safe-area-inset-bottom,0px)}
+.lb-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;color:#fff;flex-wrap:wrap;font-size:13px}
+.lb-bar button{background:#222;color:#fff;border-color:#555}
+.lb-img{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 12px 12px}
+.lb-img img{max-width:100%;max-height:100%;object-fit:contain}
+.dp .d-sums{margin:0 0 8px auto;border-collapse:collapse}
+.dp .d-sums th{text-align:right;font-weight:400;padding:2px 14px 2px 0}
+.dp .d-sums td{text-align:right;padding:2px 4px;min-width:110px}
+.dp .d-sums .st th,.dp .d-sums .st td{font-weight:700;border-top:1px solid var(--paper-line)}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:slide .18s ease-out}@keyframes slide{from{transform:translateX(24px);opacity:.6}}}
+/* ===== paper documents (A4 @ 96dpi = 794 x 1123) ===== */
+#render{position:fixed;left:-12000px;top:0;width:794px;pointer-events:none}
+.dp{width:794px;min-height:1123px;background:var(--paper);color:var(--ink);padding:44px 46px;font-family:Arial,Helvetica,"Noto Sans TC",sans-serif;font-size:11.5px;line-height:1.38}
+.dp.zh{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",Arial,sans-serif}
+.dp .d-letter{text-align:center;margin-bottom:16px}
+.dp .d-co{font-size:20px;font-weight:700}
+.dp .d-addr{font-size:10.5px}
+.dp .d-title{text-align:center;font-size:17px;font-weight:700;letter-spacing:.06em;margin:6px 0 16px;text-decoration:underline;text-underline-offset:4px}
+.dp .d-party{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:12px}
+.dp .d-pl{display:flex;gap:10px;min-width:0}
+.dp .d-pl>div div:first-child{font-weight:700}
+.dp .d-lab{font-weight:700;min-width:72px}
+.dp table{border-collapse:collapse}
+.dp .d-pr th{text-align:right;padding:0 8px 0 0;font-weight:700;white-space:nowrap;vertical-align:top}
+.dp .d-pr td{white-space:nowrap;vertical-align:top}
+.dp .d-kv{margin-bottom:12px}
+.dp .d-kv th{text-align:left;font-weight:700;padding:1px 14px 1px 0;white-space:nowrap;vertical-align:top}
+.dp .d-kv td{white-space:pre-line;vertical-align:top;padding:1px 0}
+.dp .d-tb{width:100%;table-layout:fixed;margin:6px 0 8px}
+.dp .d-tb th{border:1px solid var(--paper-line);background:var(--paper-head);font-size:10.5px;padding:4px 3px;white-space:pre-line;text-align:center;vertical-align:middle}
+.dp .d-tb td{border:1px solid var(--paper-line);padding:4px 4px;white-space:pre-line;vertical-align:top;font-size:10.8px;overflow-wrap:anywhere}
+.dp .d-tb .a-r{text-align:right} .dp .d-tb .a-c{text-align:center}
+.dp .d-sec td{font-weight:700}
+.dp .d-tot td{font-weight:700}
+.dp .d-say{font-weight:700;margin:6px 0 12px}
+.dp .d-h{font-weight:700;margin-bottom:2px}
+.dp .d-list,.dp .d-lines{margin-bottom:12px}
+.dp .d-list ol{margin:0;padding-left:20px}
+.dp .d-list li{margin-bottom:3px}
+.dp .d-sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:22px}
+.dp .d-sgco{font-weight:700}
+.dp .d-sgsp{height:52px}
+.dp .d-sgln{border-top:1px solid var(--paper-line);width:85%}
+.dp .d-sgnm{border-top:1px solid var(--paper-line);width:85%;padding-top:3px;min-height:18px}
+.dp .d-sgln+.d-sgnm{border-top:0}
+.dp.poa{font-size:13.5px;line-height:1.85}
+.dp.poa p{margin:0 0 10px}
+.dp.poa .u{border-bottom:1px solid var(--paper-line);padding:0 6px}
+.dp .poa-ver{text-align:right;font-size:11px}
+.dp .poa-party{margin:14px 0 0 0;padding-left:20px}
+.dp .poa-date{text-align:center;letter-spacing:.2em;margin:26px 0}
+.dp .poa-note{font-size:11.5px;line-height:1.6}
+.dp.mark{display:flex;align-items:center;justify-content:center}
+.dp .mark-in{border:3px solid var(--paper-line);padding:60px 70px;font-size:46px;font-weight:700;line-height:1.5;text-align:left;font-family:Arial,Helvetica,sans-serif}
+.kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
+.kpi.click{cursor:pointer}.kpi.click:hover{background:var(--sunk)}
+.stk{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center}
+.stk.low{box-shadow:inset 3px 0 0 var(--bad)}
+.stk .nm{font-weight:700;font-size:15px}.stk .al{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.stk .q{font-family:var(--f-display);font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;line-height:1}
+.stk .q small{font-size:13px;font-weight:400;color:var(--muted);margin-left:3px}
+.stk .mt{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.stk .bar{grid-column:1/-1}
+.stk form,.stk .mv{grid-column:1/-1}
+.stklist{display:flex;flex-direction:column;gap:10px}
+.log{border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.logrow{display:grid;grid-template-columns:92px 1fr auto;gap:10px;padding:8px 14px;border-top:1px solid var(--line);font-size:13px;align-items:center}
+.logrow:first-child{border-top:0}
+.logrow .d{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.logrow .c{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.c.in{color:var(--done)}.c.out{color:var(--bad)}.c.cnt{color:var(--go)}
+.stotal{font-size:13px;color:var(--muted)}.stotal b{color:var(--fg);font-family:var(--f-display);font-size:18px}
+
+#gate{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto}
+.g-card{width:min(400px,100%);display:flex;flex-direction:column;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:26px 22px}
+.g-card h1{font-size:24px}.g-card form{display:flex;flex-direction:column;gap:12px}
+.g-logo{width:56px;height:56px;border-radius:14px;background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;letter-spacing:-.02em}
+.g-card label{font-size:13px}.g-card input[type=password],.g-card input[type=file]{font-size:16px;padding:10px 12px}
+.g-chk{flex-direction:row!important;align-items:center;gap:8px!important}.g-chk input{width:auto}
+.g-btn{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600;padding:11px 14px;font-size:15px;width:100%}
+.g-btn.sec{background:var(--surface);color:var(--fg);border-color:var(--line);font-weight:400}.g-btn.sm{width:auto;padding:5px 12px;font-size:13px}
+.g-note{font-size:13.5px;color:var(--muted);margin:0;line-height:1.7}.g-msg{font-size:13px;color:var(--bad);min-height:1em}.g-bad{color:var(--bad)}
+#gSaving{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:12px;z-index:90;background:var(--fg);color:var(--bg);font-size:12px;border-radius:12px;padding:3px 10px}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>NuPro 系統<small>客戶、訂單、工廠、收款、出貨、庫存、定價，並一鍵產生 PI、CI/PL、工廠訂單、訂艙、報關資料</small></h1>
+    <div class="actions">
+      <button id="btnStock" type="button">庫存</button>
+      <button id="btnProducts" type="button">產品主檔 / 定價</button>
+      <button id="btnCustomers" type="button">客戶資料</button>
+      <button id="btnExport" type="button" hidden>匯出 CSV</button>
+      <button id="btnNew" class="primary" type="button">＋ 新增訂單</button>
+      <button id="btnMenu" type="button" onclick="gMenu()" aria-label="設定">設定</button>
+    </div>
+  </header>
+  <section class="kpis" aria-label="摘要">
+    <div class="kpi"><div class="lab">進行中訂單</div><div class="num" id="kActive">0</div><div class="sub" id="kActiveSub">—</div></div>
+    <div class="kpi warn"><div class="lab">待下單工廠</div><div class="num" id="kToFactory">0</div><div class="sub">客戶已確認、工廠未下單</div></div>
+    <div class="kpi"><div class="lab">生產中</div><div class="num" id="kProd">0</div><div class="sub" id="kProdSub">—</div></div>
+    <div class="kpi alert"><div class="lab">應收未收</div><div class="num" id="kAR">0</div><div class="sub" id="kARSub">—</div></div>
+    <div class="kpi"><div class="lab">待出貨</div><div class="num" id="kToShip">0</div><div class="sub" id="kToShipSub">—</div></div>
+    <div class="kpi click" id="kStockTile" role="button" tabindex="0"><div class="lab">庫存（台）</div><div class="num" id="kStock">—</div><div class="sub" id="kStockSub">點此查看 / 盤點</div></div>
+  </section>
+  <div class="toolbar">
+    <div class="chips" id="chips" role="group" aria-label="篩選"></div>
+    <input class="search" id="q" type="search" placeholder="搜尋客戶、PI No.、品項…">
+  </div>
+  <section class="board" aria-label="訂單列表">
+    <div class="row head"><div>客戶 / PI No.</div><div>品項 / 金額</div><div>客戶訂單</div><div>工廠下單</div><div>貨款</div><div>出貨</div></div>
+    <div id="list"><div class="empty"><strong>正在載入訂單…</strong></div></div>
+  </section>
+  <p class="status-line" id="statusLine">直接在每一行切換狀態即可儲存；點客戶名稱開啟完整資料與出單。</p>
+</div>
+
+<!-- order editor -->
+<div class="scrim" id="scrim" hidden>
+  <form class="sheet" id="sheet" autocomplete="off">
+    <div class="sheet-head"><h2 id="sheetTitle">新增訂單</h2><button type="button" class="ghost" id="btnClose">關閉</button></div>
+    <div class="tabs" role="tablist" id="tabs">
+      <button type="button" class="tab" role="tab" data-tab="t-basic" aria-selected="true">訂單 / 客戶</button>
+      <button type="button" class="tab" role="tab" data-tab="t-items">品項</button>
+      <button type="button" class="tab" role="tab" data-tab="t-pack">包裝出貨</button>
+      <button type="button" class="tab" role="tab" data-tab="t-terms">條款備註</button>
+      <button type="button" class="tab" role="tab" data-tab="t-status">狀態</button>
+      <button type="button" class="tab" role="tab" data-tab="t-files" id="tabFiles">附件</button>
+      <button type="button" class="tab" role="tab" data-tab="t-docs">產生文件</button>
+    </div>
+
+    <div class="pane" id="t-basic">
+      <fieldset><legend>訂單</legend>
+        <label>市場<select data-k="market" id="f_market"><option value="export">出口</option><option value="domestic">國內（台灣）</option></select></label>
+        <label>訂單類型<select data-k="orderType" id="f_orderType"><option value="machine">整機訂單</option><option value="parts">零件訂單</option></select></label>
+        <label>P/I No.<input data-k="piNo" id="f_piNo" placeholder="NAU01-SP2601"></label>
+        <label>客戶 P/O No.<input data-k="poNo" id="f_poNo"></label>
+        <label>PI 日期<input data-k="orderDate" id="f_orderDate" type="date"></label>
+        <label>幣別<select data-k="currency" id="f_currency"><option>USD</option><option>EUR</option><option>AUD</option><option>TWD</option></select></label>
+        <label class="c2">貿易條件 Trade Term<input data-k="tradeTerm" id="f_tradeTerm" list="dlTerms"></label>
+        <label>CI / PL 日期<input data-k="ciDate" id="f_ciDate" type="date"></label>
+        <label class="full">付款條件 Payment Term<input data-k="payment" id="f_payment" list="dlPay"></label>
+        <label class="dom-only">營業稅率 %<input data-k="taxRate" id="f_taxRate" type="number" step="any" min="0" placeholder="5"></label>
+        <label class="dom-only c2">含稅總計／優惠價（空白＝自動加稅）<input data-k="grandTotal" id="f_grandTotal" type="number" step="any" min="0" placeholder="例：11000"></label>
+      </fieldset>
+      <fieldset><legend>客戶（買方 / Consignee）</legend>
+        <div class="bar full"><select id="custPick" aria-label="選擇客戶"></select><button type="button" class="sm" id="btnSaveCust">存為客戶 / 更新客戶資料</button></div>
+        <label class="c2">公司名稱<input data-k="buyerName" id="f_buyerName" required></label>
+        <label>簡稱（檔名用）<input data-k="clientShort" id="f_clientShort" placeholder="GPI"></label>
+        <label>國家<input data-k="country" id="f_country"></label>
+        <label class="full">地址（可多行）<textarea data-k="buyerAddr" id="f_buyerAddr" rows="3"></textarea></label>
+        <label class="c2">Attn<input data-k="buyerAttn" id="f_buyerAttn"></label>
+        <label>TEL<input data-k="buyerTel" id="f_buyerTel"></label>
+        <label>E-mail<input data-k="buyerEmail" id="f_buyerEmail"></label>
+        <label class="c2">Notify Party<input data-k="notify" id="f_notify" placeholder="SAME AS CONSIGNEE"></label>
+        <label class="c2">嘜頭第一行<input data-k="markHead" id="f_markHead" placeholder="P.O. NIN01-2602 或 GPI / MELBOURNE"></label>
+        <label class="full">進口國海關資料（IEC / GST / Tax ID…，會帶入 CI 與訂艙單）<textarea data-k="customsInfo" id="f_customsInfo" rows="2"></textarea></label>
+      </fieldset>
+    </div>
+
+    <div class="pane" id="t-items" hidden>
+      <div class="bar"><select id="prodPick" aria-label="從產品主檔加入"></select><button type="button" class="sm" id="btnAddItem">＋ 空白品項</button><button type="button" class="sm" id="btnAddCharge">＋ 費用（棧板等）</button></div>
+      <label>品項分類（表格第一行）<input data-k="category" id="f_category" placeholder="FITNESS EQUIPMENT / FITNESS EQUIPMENT SPARE PARTS"></label>
+      <div id="itemsBox" class="pane"></div>
+      <div class="calc" id="itemsCalc">—</div>
+    </div>
+
+    <div class="pane" id="t-pack" hidden>
+      <fieldset><legend>包裝</legend>
+        <div class="bar full"><button type="button" class="sm" id="btnAutoPallet">依產品自動計算棧板</button><button type="button" class="sm" id="btnAddPlt">＋ 棧板</button><button type="button" class="sm" id="btnAddCtn">＋ 紙箱</button></div>
+        <div id="pkgBox" class="full pane"></div>
+        <label>總箱數（空白＝自動）<input data-k="ctnTotal" id="f_ctnTotal" type="number" min="0"></label>
+        <div class="calc" id="packCalc">—</div>
+        <div class="hint">重量計算：G.W. = 各品項「數量 × 單台毛重」＋ 各包裝「數量 × 每件重量」。整機：每件重量填棧板自重；零件：品項毛重可空白，每件重量直接填紙箱毛重。</div>
+      </fieldset>
+      <fieldset><legend>出貨</legend>
+        <label class="c2">運送方式 Shipment<input data-k="shipBy" id="f_shipBy" list="dlShip"></label>
+        <label>裝運港<input data-k="loadPort" id="f_loadPort" placeholder="TAICHUNG, TAIWAN"></label>
+        <label>卸貨港<input data-k="dischargePort" id="f_dischargePort"></label>
+        <label>目的港 / 城市<input data-k="destPort" id="f_destPort"></label>
+        <label class="c2">From / To（空白＝自動）<input data-k="fromTo" id="f_fromTo"></label>
+        <label>ETD<input data-k="etd" id="f_etd" type="date"></label>
+        <label>櫃型<input data-k="containerType" id="f_containerType" list="dlCtr" placeholder="CFS"></label>
+        <label>櫃數<input data-k="containerQty" id="f_containerQty" type="number" min="0"></label>
+        <label class="c2">貨物狀態（訂艙單用）<input data-k="readyZh" id="f_readyZh" placeholder="貨物將於 2026/9/7 生產完成"></label>
+        <label class="full">Ready date（英文，PI / PL 用）<input data-k="readyEn" id="f_readyEn" placeholder="Oct. 12, 2026 (subject to receipt of payment)"></label>
+        <label class="full">提貨地點（EXW，空白＝肯尼工廠地址）<input data-k="pickup" id="f_pickup"></label>
+      </fieldset>
+      <fieldset><legend>工廠聯絡人（依訂單類型自動帶入）</legend>
+        <label class="c2">中文（工廠訂單 / 訂艙單）<input data-k="contactZh" id="f_contactZh"></label>
+        <label class="c2">工廠訂單 To: 第二行<input data-k="contactShort" id="f_contactShort"></label>
+        <label class="full">英文（PL 提貨聯絡人）<input data-k="contactEn" id="f_contactEn"></label>
+        <div class="bar full"><button type="button" class="sm" id="btnContactReset">重新帶入預設聯絡人</button></div>
+      </fieldset>
+      <fieldset><legend>報關（個案委任書）</legend>
+        <label class="c2">受任人（報關行）<input data-k="broker" id="f_broker"></label>
+        <label>關別<input data-k="customsOffice" id="f_customsOffice" placeholder="臺中"></label>
+        <label>出口報單號碼<input data-k="exportDeclNo" id="f_exportDeclNo"></label>
+        <label>品牌 Brand<input data-k="brand" id="f_brand" placeholder="NO BRAND / KARMOX"></label>
+      </fieldset>
+    </div>
+
+    <div class="pane" id="t-terms" hidden>
+      <div class="hint">空白的欄位會在產生文件時自動帶入預設內容。按「帶入預設」可以先把預設文字放進來再修改。每一行是一條。</div>
+      <fieldset><legend>PI REMARKS</legend><textarea data-k="piRemarks" id="f_piRemarks" rows="7" class="full"></textarea><div class="bar full"><button type="button" class="sm" data-def="piRemarks">帶入預設</button></div></fieldset>
+      <fieldset><legend>工廠訂單 Remarks</legend><textarea data-k="factoryRemarks" id="f_factoryRemarks" rows="5" class="full"></textarea><div class="bar full"><button type="button" class="sm" data-def="factoryRemarks">帶入預設</button></div></fieldset>
+      <fieldset><legend>訂艙單注意事項</legend><textarea data-k="bookingNotes" id="f_bookingNotes" rows="6" class="full"></textarea><div class="bar full"><button type="button" class="sm" data-def="bookingNotes">帶入預設</button></div></fieldset>
+      <fieldset><legend>CI / PL 額外備註</legend>
+        <label class="c2">CI<textarea data-k="ciRemarks" id="f_ciRemarks" rows="3"></textarea></label>
+        <label class="c2">PL<textarea data-k="plRemarks" id="f_plRemarks" rows="3"></textarea></label>
+      </fieldset>
+    </div>
+
+    <div class="pane" id="t-status" hidden>
+      <fieldset><legend>客戶訂單</legend>
+        <label>狀態<select data-k="cust" id="f_cust"></select></label>
+        <label>訂單金額（無品項時）<input data-k="amount" id="f_amount" type="number" step="0.01" min="0"></label>
+      </fieldset>
+      <fieldset><legend>工廠下單</legend>
+        <label>狀態<select data-k="fact" id="f_fact"></select></label>
+        <label>工廠訂單號<input data-k="factNo" id="f_factNo"></label>
+        <label>下單工廠日期<input data-k="factDate" id="f_factDate" type="date"></label>
+        <label>工廠交期<input data-k="factDue" id="f_factDue" type="date"></label>
+        <label>付工廠款<select data-k="factPay" id="f_factPay"></select></label>
+        <div class="calc" id="costCalc">—</div>
+      </fieldset>
+      <fieldset><legend>貨款（客戶）</legend>
+        <label>狀態<select data-k="pay" id="f_pay"></select></label>
+        <label class="c2">付款備註<input data-k="terms" id="f_terms"></label>
+        <label>已收金額<input data-k="received" id="f_received" type="number" step="0.01" min="0"></label>
+        <label>最後收款日<input data-k="payDate" id="f_payDate" type="date"></label>
+        <div class="calc" id="calcAR">未收：—</div>
+      </fieldset>
+      <fieldset><legend>出貨</legend>
+        <label>狀態<select data-k="ship" id="f_ship"></select></label>
+        <label>運送<select data-k="method" id="f_method"><option value="">—</option><option>海運</option><option>空運</option><option>快遞</option><option>客戶自取</option></select></label>
+        <label>實際出貨日<input data-k="shipDate" id="f_shipDate" type="date"></label>
+        <label>B/L / 追蹤號 / 貨代<input data-k="bl" id="f_bl"></label>
+      </fieldset>
+      <label>內部備註<textarea data-k="notes" id="f_notes" rows="3"></textarea></label>
+    </div>
+
+    <div class="pane" id="t-files" hidden>
+      <div class="hint" id="filesHint">出貨照片、付款截圖、工廠照片或其他文件（圖片或 PDF）。上傳後立即存檔，手機可以直接拍照上傳。</div>
+      <div class="bar" id="upBar"><select id="upKind" aria-label="附件類別"><option>出貨照片</option><option>付款截圖</option><option>工廠照片</option><option>文件</option><option>其他</option></select>
+        <label class="upbtn" for="upFile">＋ 上傳檔案</label><input id="upFile" type="file" accept="image/*,application/pdf" multiple class="vh"></div>
+      <div id="filesBox"></div>
+    </div>
+
+    <div class="pane" id="t-docs" hidden>
+      <div class="hint">文件依目前畫面上的資料產生（包含尚未儲存的修改）。PDF 適合直接寄出；Excel 可以再手動調整。</div>
+      <div id="docWarn"></div>
+      <div class="doclist" id="docList"></div>
+      <div class="preview" id="preview" hidden></div>
+    </div>
+
+    <div class="sheet-foot">
+      <div id="delZone"></div>
+      <div class="actions"><button type="button" id="btnCancel">取消</button><button type="submit" class="primary" id="btnSave">儲存</button></div>
+    </div>
+  </form>
+</div>
+
+<!-- master data (products / customers) -->
+<div class="scrim" id="mscrim" hidden>
+  <form class="sheet" id="msheet" autocomplete="off">
+    <div class="sheet-head"><h2 id="mTitle">產品主檔</h2><button type="button" class="ghost" id="mClose">關閉</button></div>
+    <div class="bar"><button type="button" class="sm" id="mNew">＋ 新增</button><input id="mq" type="search" placeholder="搜尋…" style="max-width:240px"></div>
+    <div class="mlist" id="mList"></div>
+    <fieldset id="mForm"><legend id="mFormTitle">編輯</legend></fieldset>
+    <div class="sheet-foot"><div id="mDelZone"></div><div class="actions"><button type="submit" class="primary" id="mSave">儲存</button></div></div>
+  </form>
+</div>
+
+<!-- stock -->
+<div class="scrim" id="sscrim" hidden>
+  <div class="sheet" id="ssheet">
+    <div class="sheet-head"><h2>庫存</h2><button type="button" class="ghost" id="sClose">關閉</button></div>
+    <div class="bar"><span class="stotal" id="sTotal"></span><span style="flex:1"></span><button type="button" class="sm" id="sNew">＋ 新增庫存品項</button><button type="button" class="sm" id="sCsv" hidden>匯出 CSV</button></div>
+    <div class="hint">每個品項可記錄「入庫」「出庫」「盤點」，數量會自動更新並留下紀錄。出庫可以選擇關聯的訂單。</div>
+    <div id="sEdit"></div>
+    <div class="stklist" id="sList"><div class="empty"><strong>正在載入…</strong></div></div>
+    <div class="bar"><strong style="font-size:14px">異動紀錄</strong><select id="sLogFilter" aria-label="篩選品項"></select></div>
+    <div class="log" id="sLog"></div>
+  </div>
+</div>
+
+<datalist id="dlTerms"><option value="EXW Taichung, Taiwan"><option value="FOB Taichung, Taiwan"><option value="FOB Keelung, Taiwan"><option value="CIF"><option value="CFR"></datalist>
+<datalist id="dlPay"><option value="100% T/T in advance, without reductions"><option value="30% T/T deposit, 70% balance before shipment"><option value="30% T/T deposit, 70% balance against copy of B/L"></datalist>
+<datalist id="dlShip"><option value="By sea (LCL / CFS)"><option value="By sea (FCL)"><option value="By air freight / courier, arranged by the buyer"><option value="By courier"></datalist>
+<datalist id="dlCtr"><option value="CFS"><option value="20'"><option value="40'"><option value="40'HQ"></datalist>
+<div class="lb" id="lb" hidden><div class="lb-bar"><span id="lbCap"></span><span class="actions"><button type="button" class="sm" id="lbPrev">上一張</button><button type="button" class="sm" id="lbNext">下一張</button><button type="button" class="sm" id="lbClose">關閉</button></span></div><div class="lb-img"><img id="lbImg" alt=""></div></div>
+<div id="render" aria-hidden="true"></div>
+<div class="toast" id="toast" hidden></div>
+<div id="gate"><div class="g-card"><div class="g-logo">NuPro</div><h1>NuPro 系統</h1><p class="g-note">載入中…</p></div></div>
+<div id="gSaving" hidden></div>
+<script src="gate.js?v=1"></script>
+
+<script>
+/* ===== NuPro document core: pure data → document spec ===== */
+const CO={en:"NuPro CO., Ltd.",enU:"NuPro CO., LTD.",zh:"尼豪實業有限公司",
+  addr:"1F., NO. 208, LIUFEN RD., WAIPU DIST., TAICHUNG CITY 43856, TAIWAN (R.O.C.)",
+  tel:"+886-4-2683-4970",email:"annie@nupro.com.tw",taxId:"83131056",rep:"王清柳",
+  zhAddr:"台中市外埔區六分路208號1樓",zhTel:"(04) 2683-4970",signer:"Annie Wu",
+  shipperLine:"NuPro CO., Ltd., Taichung, Taiwan (R.O.C.)"};
+const BANK=["BENEFICIARY NAME: NuPro CO., LTD.","BENEFICIARY A/C NO.: 07753032459",
+  "ADDRESS: 1F., No. 208, Liufen Rd., Waipu Dist., Taichung City, Taiwan (R.O.C.)",
+  "BENEFICIARY TELEPHONE NO.: 886-4-26834970","BENEFICIARY BANK: MEGA INTERNATIONAL COMMERCIAL BANK, DAJIA BRANCH",
+  "BANK BRANCH ADDRESS: No.1033, Sec. 1, Jhangshan Road, Dajia Dist., Taichung City 43744, Taiwan (R.O.C.)","SWIFT: ICBCTWTP077"];
+const FACTORY={name:"肯尼實業有限公司",addrZh:"台中市外埔區甲后路三段600巷38號",
+  addrEn:"No. 38, Ln. 600, Sec. 3, Jiahou Rd., Waipu Dist., Taichung City 438, Taiwan (R.O.C.)",tel:"04-26834970"};
+const CONTACTS={
+  parts:{zh:"莊淑惠小姐 (分機 #202)",short:"莊淑惠小姐",en:"Ms. Chuang, TEL: +886-4-2683-4970 EXT. 202"},
+  machine:{zh:"Terry Wang／陳映樺小姐 (分機 #214)",short:"Terry Wang／陳映樺小姐",en:"Ms. Chen, TEL: +886-4-2683-4970 EXT. 214"}};
+const CUR={USD:{p:"US$",name:"US DOLLARS"},EUR:{p:"EUR ",name:"EUROS"},AUD:{p:"AU$",name:"AUSTRALIAN DOLLARS"},TWD:{p:"NT$",name:"NEW TAIWAN DOLLARS"}};
+
+function num(v){const x=parseFloat(String(v??"").replace(/,/g,""));return isFinite(x)?x:0}
+function r2(x){return Math.round(x*100)/100}
+function todayStr(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+function slashDate(s){return (s||todayStr()).replace(/-/g,"/")}
+function compactDate(s){return (s||todayStr()).replace(/-/g,"")}
+function isDomestic(o){return o.market==="domestic"}
+function taxRate(o){return o.taxRate===""||o.taxRate==null?5:num(o.taxRate)}
+const BANK_ZH=["戶名：尼豪實業有限公司","銀行：兆豐國際商業銀行 大甲分行（銀行代號 017）","帳號：077-09-01345-5（新台幣活期存款；轉帳請輸入 07709013455）"];
+const ZD="零壹貳參肆伍陸柒捌玖",ZU=["","拾","佰","仟"],ZB=["","萬","億"];
+function zhMoney(n){n=Math.round(num(n));if(n===0)return "零元整";let s="",g=0,zero=false;
+  while(n>0){const sec=n%10000;let t="",z=false;
+    for(let i=0,x=sec;i<4;i++,x=Math.floor(x/10)){const d=x%10;if(d===0){if(t)z=true}else{t=ZD[d]+ZU[i]+(z?"零":"")+t;z=false}}
+    if(sec){s=t+ZB[g]+(zero?"零":"")+s;zero=sec<1000}else if(s)zero=true;n=Math.floor(n/10000);g++}
+  return s.replace(/^零+/,"")+"元整"}
+function fmtMoney(cur,v){if(v===""||v==null)return "";return (CUR[cur]?CUR[cur].p:(cur||"")+" ")+num(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function fmtQty(v){if(v===""||v==null)return "";const x=num(v);return Number.isInteger(x)?x.toLocaleString("en-US"):x.toLocaleString("en-US",{maximumFractionDigits:3})}
+function fmtKg(v){if(v===""||v==null)return "";return num(v).toFixed(2)}
+function fmtCbm(v){if(v===""||v==null)return "";const x=num(v);return x<0.1?x.toFixed(4):x.toFixed(3)}
+function lines(s){return String(s||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
+function termShort(t){return (String(t||"").trim().split(/\s+/)[0]||"").toUpperCase()}
+function isEXW(o){return termShort(o.tradeTerm)==="EXW"}
+
+const ONES=["ZERO","ONE","TWO","THREE","FOUR","FIVE","SIX","SEVEN","EIGHT","NINE","TEN","ELEVEN","TWELVE","THIRTEEN","FOURTEEN","FIFTEEN","SIXTEEN","SEVENTEEN","EIGHTEEN","NINETEEN"];
+const TENS=["","","TWENTY","THIRTY","FORTY","FIFTY","SIXTY","SEVENTY","EIGHTY","NINETY"];
+function w999(n){let s=[];if(n>=100){s.push(ONES[Math.floor(n/100)]+" HUNDRED");n%=100}
+  if(n>=20){s.push(TENS[Math.floor(n/10)]+(n%10?"-"+ONES[n%10]:""))}else if(n>0||!s.length)s.push(ONES[n]);return s.join(" ")}
+function words(n){n=Math.floor(n);if(n===0)return "ZERO";const sc=["","THOUSAND","MILLION","BILLION"];let out=[],i=0;
+  while(n>0){const c=n%1000;if(c)out.unshift(w999(c)+(sc[i]?" "+sc[i]:""));n=Math.floor(n/1000);i++}return out.join(" ")}
+function sayTotal(cur,amt){const a=Math.round(num(amt)*100);const d=Math.floor(a/100),c=a%100;
+  return `SAY TOTAL: ${(CUR[cur]||{name:cur}).name} ${words(d)}${c?" AND CENTS "+words(c):""} ONLY.`}
+function rocDate(s){const [y,m,d]=(s||todayStr()).split("-");return {y:String(num(y)-1911),m,d}}
+
+/* ---- calculations ---- */
+function goods(o){return (o.items||[]).filter(i=>i.kind!=="charge")}
+function itemAmt(i){return r2(num(i.qty)*num(i.price))}
+function itemCost(i){return r2(num(i.qty)*num(i.cost))}
+function pkgCbm(p){const v=num(p.l)*num(p.w)*num(p.h)/1e6;return v>=0.1?Math.round(v*1000)/1000:Math.round(v*10000)/10000}
+function dimsText(p){return `${fmtQty(p.l)} x ${fmtQty(p.w)} x ${fmtQty(p.h)}`}
+function totals(o){
+  const g=goods(o),pk=o.packages||[];
+  const qty=g.reduce((s,i)=>s+num(i.qty),0);
+  const units=[...new Set(g.map(i=>String(i.unit||"").toUpperCase()).filter(Boolean))];
+  const unitLabel=units.length>1?"PCS/SET":(units[0]||"");
+  const hasItems=(o.items||[]).length>0;
+  const subtotal=hasItems?r2((o.items||[]).reduce((s,i)=>s+itemAmt(i),0)):num(o.amount);
+  let tax=0;if(isDomestic(o)&&hasItems)tax=num(o.grandTotal)?r2(num(o.grandTotal)-subtotal):Math.round(subtotal*taxRate(o)/100);
+  const amount=r2(subtotal+tax);
+  const cost=r2((o.items||[]).reduce((s,i)=>s+itemCost(i),0));
+  const nw=r2(g.reduce((s,i)=>s+num(i.qty)*num(i.nw),0));
+  const itemGw=r2(g.reduce((s,i)=>s+num(i.qty)*num(i.gw),0));
+  const plt=pk.filter(p=>p.kind==="PLT").reduce((s,p)=>s+num(p.count),0);
+  const ctnPk=pk.filter(p=>p.kind!=="PLT").reduce((s,p)=>s+num(p.count),0);
+  const ctn=num(o.ctnTotal)||ctnPk||(plt?qty:0);
+  const pkgW=r2(pk.reduce((s,p)=>s+num(p.count)*num(p.weight),0));
+  const gw=r2(itemGw+pkgW);
+  const cbm=Math.round(pk.reduce((s,p)=>s+num(p.count)*pkgCbm(p),0)*10000)/10000;
+  const vol=r2(pk.reduce((s,p)=>s+num(p.count)*num(p.l)*num(p.w)*num(p.h)/6000,0));
+  const hs=[...new Set(g.map(i=>String(i.hs||"").trim()).filter(Boolean))];
+  return {qty,unitLabel,amount,subtotal,tax,cost,nw,gw,plt,ctn,cbm,vol,hs,hasItems};
+}
+function pkgLabel(t){if(t.plt)return `${t.ctn} CTNS (${t.plt} PLTS)`;if(!t.ctn)return "";return `${t.ctn} CARTON${t.ctn>1?"S":""}`}
+function marksLines(o,t){const head=lines(o.markHead||("P.O. "+(o.piNo||"")));const L=[...head];
+  if(t.ctn)L.push(t.ctn>1?`C/NO. 1-${t.ctn}`:"C/NO. 1");if(t.plt)L.push(t.plt>1?`P/NO. 1-${t.plt}`:"P/NO. 1");L.push("MADE IN TAIWAN");return L}
+function marksPages(o,t){const head=lines(o.markHead||("P.O. "+(o.piNo||"")));const out=[];
+  if(t.plt){const per=Math.ceil((t.ctn||t.plt)/t.plt);for(let i=1;i<=Math.min(t.plt,200);i++){const a=(i-1)*per+1,b=Math.min(i*per,t.ctn||i);
+    out.push([...head,a===b?`C/NO. ${a}`:`C/NO. ${a}-${b}`,`P/NO. ${i}`,"MADE IN TAIWAN"])}}
+  else{const n=Math.max(1,Math.min(t.ctn||1,200));for(let i=1;i<=n;i++)out.push([...head,`C/NO. ${i}`,"MADE IN TAIWAN"])}
+  return out}
+function packTextEn(o,t){const pk=o.packages||[];if(!pk.length)return "";
+  const parts=pk.map(p=>{const c=num(p.count),plt=p.kind==="PLT";return `${c} ${plt?(c>1?"pallets":"pallet"):(c>1?"cartons":"carton")}, ${dimsText(p)} cm${c>1?" each":""}`});
+  return parts.join("; ")+(t.plt&&t.ctn?` (${t.ctn} cartons in total)`:"")+`, G.W. ${fmtKg(t.gw).replace(/\.00$/,"").replace(/(\.\d)0$/,"$1")} kg`+(t.cbm>=0.01?`, ${fmtCbm(t.cbm)} CBM`:"")}
+function partyLines(o){return [o.buyerName,...lines(o.buyerAddr),o.buyerAttn&&("Attn: "+o.buyerAttn),o.buyerTel&&("TEL: "+o.buyerTel),o.buyerEmail&&("E-mail: "+o.buyerEmail)].filter(Boolean)}
+function category(o){return o.category||(o.orderType==="parts"?"FITNESS EQUIPMENT SPARE PARTS":"FITNESS EQUIPMENT")}
+function fromTo(o){return o.fromTo||[o.loadPort||"Taichung, Taiwan",o.destPort].filter(Boolean).join(" → ")}
+
+/* ---- default remark text ---- */
+function defaultPiRemarks(o){const t=totals(o),r=[];
+  if(o.tradeTerm)r.push(`Trade term: ${o.tradeTerm}.`+(["EXW","FOB","FCA"].includes(termShort(o.tradeTerm))?" This quotation does NOT include freight, insurance, import duties or taxes.":""));
+  if(o.payment)r.push(`Payment term: ${o.payment}. All bank charges are to be paid at the remitter's end.`);
+  r.push("The order will be placed with the factory upon receipt of payment.");
+  if(o.readyEn)r.push(`Ready date: ${o.readyEn}.`);
+  if(isEXW(o))r.push(`Place of pick-up: ${o.pickup||FACTORY.addrEn}`);
+  const pt=packTextEn(o,t);if(pt)r.push(`Packing: ${pt}. Please see the attached Packing List for freight enquiries.`);
+  return r.join("\n")}
+function defaultFactoryRemarks(o){const t=totals(o),r=[],pi=o.piNo||"";
+  if(o.orderType==="parts"){
+    r.push(`交期: 請於 ${o.factDue?slashDate(o.factDue):"＿＿"} 備妥零件${isEXW(o)?", 客戶將至工廠提貨 (EXW).":"."}`);
+    if(isEXW(o))r.push(`提貨地點: ${FACTORY.addrZh} (${FACTORY.addrEn}).`);
+    r.push(`請將此零件包裹標示 PI# ${pi}${o.clientShort?" / "+o.clientShort:""}${isEXW(o)?`, 客戶或快遞人員會找${o.contactShort||CONTACTS.parts.short}提貨`:""}.`);
+    const pk=(o.packages||[])[0];if(pk)r.push(`包裝資料: ${num(pk.count)} 箱, ${dimsText(pk)} cm, G.W. ${fmtKg(t.gw)} kg. 如實際包裝尺寸或重量有變動, 請通知 Annie. 謝謝～`);
+  }else{
+    r.push(`尼豪 : 肯尼生產出貨 (共 ${fmtQty(t.qty)} 台${t.plt?`, 共計 ${t.plt} 板棧板貨`:""}).`);
+    r.push(`交期: ${o.factDue?slashDate(o.factDue)+" 可完成出貨.":"＿＿"}`);
+    r.push("說明書 / 紙箱 / 機台 LOGO 要求: ＿＿");
+    r.push(`要貼大麥頭, 出貨請拍照及記錄流水標號, 以留底可後續備查所用.${o.tradeTerm?" "+o.tradeTerm+" 工廠出貨.":""}`);
+  }return r.join("\n")}
+function defaultBookingNotes(o){const t=totals(o),r=[];
+  if(["EXW","FOB","FCA"].includes(termShort(o.tradeTerm)))r.push('提單上請標示 "FREIGHT COLLECT"');
+  if(t.hs.length)r.push(`健身器材 HS code ${t.hs.join(", ")}`);
+  r.push(`產品商標: ${o.brand||"NO BRAND"}`);
+  const ci=lines(o.customsInfo);if(ci.length){r.push("目的國海關規定提單上需顯示 CNEE 相關資料 :");r.push(...ci)}
+  r.push(`台灣出口報關 出口人 用我司 ${CO.zh} (${CO.enU}) 出口. 統編: ${CO.taxId}`);
+  r.push(`BL提單 Shipper Name 用 ${CO.enU}`);
+  r.push(`提貨工廠地址 : ${FACTORY.name} ${FACTORY.addrZh} ${FACTORY.tel}  工廠聯絡人: ${o.contactZh||CONTACTS[o.orderType==="parts"?"parts":"machine"].zh}`);
+  return r.join("\n")}
+
+/* ---- document specs ---- */
+function priceCols(o,withTerm){const cur=o.currency||"USD";return [
+  {h:"Model No.",w:12},{h:"Client\nModel No.",w:14},{h:"Part#",w:8},{h:"Description",w:26},
+  {h:"Q'ty",w:6,a:"r",f:"qty"},{h:"Unit",w:7,a:"c"},
+  {h:`Unit Price\n(${cur}${withTerm&&termShort(o.tradeTerm)?", "+termShort(o.tradeTerm):""})`,w:13,a:"r",f:"money"},
+  {h:`Amount\n(${cur})`,w:14,a:"r",f:"money"},{h:"Remark",w:12}]}
+function priceRows(o){return (o.items||[]).map(i=>[i.model||"",i.clientModel||"",i.partNo||"",i.desc||"",i.qty===""?"":num(i.qty),String(i.unit||"").toUpperCase(),i.price===""?"":num(i.price),itemAmt(i),i.remark||""])}
+function priceTotal(o,t){return ["","","","TOTAL",t.qty,t.unitLabel,"",t.amount,""]}
+
+function piSpec(o){const t=totals(o),cur=o.currency||"USD";
+  return {pages:[{sheet:"PI",lang:"en",cur,blocks:[
+    {t:"letter"},{t:"title",text:"PROFORMA INVOICE"},
+    {t:"party",label:"To:",lines:partyLines(o),right:[["Date:",slashDate(o.orderDate)],["P/I No.:",o.piNo||""],["P/O No.:",o.poNo||""]]},
+    {t:"table",cols:priceCols(o,true),section:category(o),rows:priceRows(o),total:priceTotal(o,t)},
+    {t:"say",text:sayTotal(cur,t.amount)},
+    {t:"list",title:"REMARKS:",items:lines(o.piRemarks||defaultPiRemarks(o))},
+    {t:"lines",title:"BANK INFO.",items:BANK},
+    {t:"sign",left:[CO.en],leftName:CO.signer,right:[o.buyerName||""],rightName:"Please sign to confirm the above information."}]}]}}
+function ciPage(o){const t=totals(o),cur=o.currency||"USD",kv=[["Shipper:",CO.shipperLine]];
+  if(o.notify&&!/same as consignee/i.test(o.notify))kv.push(["Notify Party:",o.notify]);
+  if(o.tradeTerm)kv.push(["Trade Term:",o.tradeTerm]);if(o.payment)kv.push(["Payment Term:",o.payment]);
+  if(o.shipBy)kv.push(["Shipment:",o.shipBy]);if(isEXW(o))kv.push(["Place of Pick-up:",o.pickup||FACTORY.addrEn]);
+  kv.push(["From / To:",fromTo(o)]);kv.push(["Country of Origin:","Taiwan (R.O.C.)"]);
+  if(o.brand)kv.push(["Brand:",o.brand]);if(t.hs.length)kv.push(["HS Code:",t.hs.join(", ")]);
+  const rem=[`Shipping marks: ${marksLines(o,t).join(" / ")}`];
+  const pt=packTextEn(o,t);if(pt)rem.push(`Total packages: ${pt}.`);
+  const ci=lines(o.customsInfo);if(ci.length)rem.push(`Consignee details: ${ci.join(" / ")}`);
+  rem.push(...lines(o.ciRemarks));rem.push("We hereby certify that the above information is true and correct.");
+  return {sheet:"CI",lang:"en",cur,blocks:[{t:"letter"},{t:"title",text:"COMMERCIAL INVOICE"},
+    {t:"party",label:"Consignee:",lines:partyLines(o),right:[["Date:",slashDate(o.ciDate||o.orderDate)],["Invoice No.:",o.piNo||""],["P/O No.:",o.poNo||""]]},
+    {t:"kv",rows:kv},{t:"table",cols:priceCols(o,false),section:category(o),rows:priceRows(o),total:priceTotal(o,t)},
+    {t:"say",text:sayTotal(cur,t.amount)},{t:"list",title:"REMARKS:",items:rem},
+    {t:"sign",left:[CO.en],leftName:CO.signer}]}}
+function plPage(o){const t=totals(o),kv=[];
+  if(o.tradeTerm)kv.push(["Trade Term:",o.tradeTerm]);if(o.shipBy)kv.push(["Shipment:",o.shipBy]);
+  if(o.readyEn)kv.push([isEXW(o)?"Ready for Pick-up:":"Ready Date:",o.readyEn]);
+  if(isEXW(o)){kv.push(["Place of Pick-up:",o.pickup||FACTORY.addrEn]);kv.push(["Contact:",`${o.contactEn||CONTACTS[o.orderType==="parts"?"parts":"machine"].en} (PI# ${o.piNo||""})`])}
+  kv.push(["From / To:",fromTo(o)]);kv.push(["Country of Origin:","Taiwan (R.O.C.)"]);
+  const cols=[{h:"C/No.",w:11,a:"c"},{h:"Model No.\n(Client)",w:14},{h:"Part#",w:8},{h:"Description",w:24},{h:"Q'ty",w:6,a:"r",f:"qty"},{h:"Unit",w:6,a:"c"},
+    {h:"N.W.\n(kg)",w:9,a:"r",f:"kg"},{h:"G.W.\n(kg)",w:9,a:"r",f:"kg"},{h:"Dimensions\n(L x W x H cm)",w:15,a:"c"},{h:"Volume\n(CBM)",w:9,a:"r",f:"cbm"}];
+  const rows=goods(o).map(i=>["",(i.model||"")+(i.clientModel?`\n(${i.clientModel})`:""),i.partNo||"",i.desc||"",num(i.qty),String(i.unit||"").toUpperCase(),
+    num(i.nw)?r2(num(i.qty)*num(i.nw)):"",num(i.gw)?r2(num(i.qty)*num(i.gw)):"","",""]);
+  let cN=0,pN=0;
+  (o.packages||[]).forEach(p=>{const c=num(p.count),plt=p.kind==="PLT";let no=p.cno;
+    if(!no){const a=(plt?pN:cN)+1,b=(plt?pN:cN)+c;no=(plt?"P/NO. ":"C/NO. ")+(a===b?a:a+"-"+b)}
+    if(plt)pN+=c;else cN+=c;
+    rows.push([no,"","",p.desc||(plt?(c>1?"PALLETS":"PALLET"):(c>1?"CARTONS":"CARTON")),c,plt?"PLT":"CTN","",num(p.weight)?r2(c*num(p.weight)):"",dimsText(p)+(c>1?`\n(x ${c})`:""),r2c(c*pkgCbm(p))])});
+  const rem=[`Total packages: ${pkgLabel(t)}.${t.nw?` N.W. ${fmtKg(t.nw)} kg.`:""} G.W. ${fmtKg(t.gw)} kg. Volume approx. ${fmtCbm(t.cbm)} CBM.`];
+  if(/air|courier|express/i.test(o.shipBy||"")&&t.vol){const ch=Math.max(t.vol,t.gw);rem.push(`Volumetric weight for air/courier (L x W x H / 6000): approx. ${fmtKg(t.vol)} kg, so the chargeable weight is ${ch===t.gw?"the gross weight of ":""}${fmtKg(ch)} kg.`)}
+  rem.push(`Shipping marks: ${marksLines(o,t).join(" / ")}`);rem.push(...lines(o.plRemarks));
+  return {sheet:"PL",lang:"en",blocks:[{t:"letter"},{t:"title",text:"PACKING LIST"},
+    {t:"party",label:"Consignee:",lines:partyLines(o),right:[["Date:",slashDate(o.ciDate||o.orderDate)],["Invoice No.:",o.piNo||""],["P/O No.:",o.poNo||""]]},
+    {t:"kv",rows:kv},{t:"table",cols,rows,total:["","","","TOTAL: "+pkgLabel(t),t.qty,t.unitLabel,t.nw||"",t.gw,"",t.cbm]},
+    {t:"list",title:"REMARKS:",items:rem},{t:"sign",left:[CO.en],leftName:CO.signer}]}}
+function r2c(x){return Math.round(x*10000)/10000}
+function ciplSpec(o){return {pages:[ciPage(o),plPage(o)]}}
+
+function factorySpec(o){const t=totals(o),parts=o.orderType==="parts";let cols,rows,total;
+  if(parts){cols=[{h:"Model no.",w:11},{h:"Client\nModel no.",w:13},{h:"Part#",w:7},{h:"Description",w:16},{h:"名稱",w:12},{h:"Q'ty",w:5,a:"r",f:"qty"},{h:"Unit",w:5,a:"c"},
+      {h:"Unit Price",w:11,a:"r",f:"money"},{h:"Total Price",w:12,a:"r",f:"money"},{h:"料號",w:9},{h:"Remark",w:14}];
+    rows=(o.items||[]).map(i=>[i.model||"",i.clientModel||"",i.partNo||"",i.descFactory||i.desc||"",i.nameZh||"",num(i.qty),String(i.unit||"").toUpperCase(),i.cost===""?"":num(i.cost),itemCost(i),i.factoryCode||"",i.factoryRemark||""]);
+    total=["Total","","","Part Order","",t.qty,t.unitLabel==="PCS/SET"?"PC/SET":t.unitLabel,"",t.cost,"",""];}
+  else{cols=[{h:"Model no.",w:12},{h:"Description",w:36},{h:"QTY.",w:7,a:"r",f:"qty"},{h:"Unit",w:6,a:"c"},{h:"Unit Price",w:13,a:"r",f:"money"},{h:"Total",w:15,a:"r",f:"money"},{h:"Remark",w:16}];
+    rows=(o.items||[]).map(i=>[(i.model||"")+(i.factoryCode?`\n(${i.factoryCode})`:""),[i.nameZh||i.desc||"",...lines(i.factorySpec)].join("\n"),num(i.qty),i.kind==="charge"?(i.unit||"-"):(i.unit||"Set"),i.cost===""?"":num(i.cost),itemCost(i),i.factoryRemark||""]);
+    total=["Total",o.containerType||"",t.qty,t.unitLabel?(t.unitLabel==="SET"?"Set":t.unitLabel):"","",t.cost,""];}
+  return {pages:[{sheet:parts?"零件訂單":"訂單",lang:"zh",cur:"TWD",blocks:[{t:"letter",zh:true},{t:"title",text:parts?"訂單 PART ORDER":"訂單"},
+    {t:"party",label:"To:",lines:[FACTORY.name,o.contactShort||CONTACTS[parts?"parts":"machine"].short],right:[["Date:",slashDate(o.factDate||o.orderDate)],[isDomestic(o)?"訂單編號:":"P/I No.:",o.piNo||""],...(isDomestic(o)?[["客戶:",`${o.buyerName||""}${o.country?" ("+o.country+(/自取|自提|EXW/i.test(o.tradeTerm||"")?", 自提":"")+")":""}`]]:[]),...(o.poNo||!isDomestic(o)?[["客戶P/O No.:",o.poNo||""]]:[])]},
+    {t:"table",cols,rows,total},{t:"list",title:"Remarks:",items:lines(o.factoryRemarks||defaultFactoryRemarks(o))},
+    {t:"sign",left:[CO.enU+" "+CO.zh],leftName:"",right:[FACTORY.name],rightName:"",lineSig:true}]}]}}
+
+function bookingSpec(o){const t=totals(o);
+  const desc=[category(o),...(o.packages||[]).filter(p=>p.kind==="PLT").map(p=>`${num(p.count)} PALLETS with goods Sizes : ${fmtQty(p.l)}(L)*${fmtQty(p.w)}(W)*${fmtQty(p.h)}(H) cm = ${fmtCbm(pkgCbm(p))} CBM x ${num(p.count)} PLTS = ${fmtCbm(num(p.count)*pkgCbm(p))} CBM`)];
+  return {pages:[{sheet:"託運單",lang:"zh",blocks:[{t:"title",text:"出口貨運託運單  SHIPPING ORDER"},
+    {t:"kv",rows:[["發貨人 SHIPPER",[CO.enU,CO.addr].join("\n")],["收貨人 CONSIGNEE",[o.buyerName,...lines(o.buyerAddr)].filter(Boolean).join("\n")],
+      ["通知方 NOTIFY PARTY",o.notify||"SAME AS CONSIGNEE"],["P/I No.",o.piNo||""],
+      ["貨物狀態 GOODS READY",o.readyZh||(o.factDue?`貨物將於 ${slashDate(o.factDue)} 生產完成`:"")],
+      ["請訂船期 BOOK THE VESSEL ETD",o.etd?slashDate(o.etd):""],
+      ["箱型 CONTAINER",`${o.containerQty||1} X ${o.containerType||"CFS"}`],["TERM",termShort(o.tradeTerm)||""],
+      ["裝運港 LOADING PORT",o.loadPort||"TAICHUNG, TAIWAN"],["卸貨港 DISCHARGE PORT",o.dischargePort||""],["目的港 DESTINATION PORT",o.destPort||""]]},
+    {t:"table",cols:[{h:"嘜頭 MARK",w:22},{h:"件數 Q'TY",w:16,a:"c"},{h:"貨名 DESCRIPTION",w:38},{h:"毛重 G.W. KGS",w:13,a:"r",f:"kg"},{h:"體積 CBM",w:11,a:"r",f:"cbm"}],
+      rows:[[marksLines(o,t).join("\n"),pkgLabel(t),desc.join("\n"),t.gw,t.cbm]]},
+    {t:"lines",title:"注意事項 NOTES",items:lines(o.bookingNotes||defaultBookingNotes(o))},
+    {t:"sign",left:[CO.enU+" "+CO.zh],leftName:CO.signer+"  "+CO.tel+"  "+CO.email}]}]}}
+
+function customsDetailPage(o){const t=totals(o),cur=o.currency||"USD";
+  return {sheet:"報關明細",lang:"zh",cur,blocks:[{t:"letter",zh:true},{t:"title",text:"報關資料"},
+    {t:"kv",rows:[["出口人",`${CO.zh} (${CO.enU})  統編: ${CO.taxId}`],["Invoice No.",o.piNo||""],["品牌",o.brand||"NO BRAND"],["貿易條件",o.tradeTerm||""],["報關行",o.broker||""]]},
+    {t:"table",cols:[{h:"品項 Description",w:30},{h:"HS Code",w:12},{h:"數量",w:8,a:"r",f:"qty"},{h:"單位",w:6,a:"c"},{h:`金額 (${cur})`,w:14,a:"r",f:"money"},{h:"N.W. (kg)",w:10,a:"r",f:"kg"},{h:"G.W. (kg)",w:10,a:"r",f:"kg"}],
+      rows:(o.items||[]).map(i=>[i.desc||"",i.hs||"",num(i.qty),String(i.unit||"").toUpperCase(),itemAmt(i),i.kind==="charge"?"":(num(i.nw)?r2(num(i.qty)*num(i.nw)):""),i.kind==="charge"?"":(num(i.gw)?r2(num(i.qty)*num(i.gw)):"")]),
+      total:["TOTAL  "+pkgLabel(t),"",t.qty,t.unitLabel,t.amount,t.nw||"",t.gw]}]}}
+function customsSpec(o){return {pages:[{custom:"poa",o},ciPage(o),plPage(o),customsDetailPage(o)]}}
+function marksSpec(o){const t=totals(o);return {pages:marksPages(o,t).map(l=>({custom:"mark",lines:l}))}}
+
+/* ---- domestic (Taiwan) ---- */
+function extOf(o){const m=String(o.contactZh||"").match(/分機\s*#?\s*(\d+)/);return m?m[1]:(o.orderType==="parts"?"202":"214")}
+function selfPickup(o){return /自取|自提|EXW/i.test(o.tradeTerm||"")}
+function defaultDomRemarks(o){const r=[],t=totals(o);
+  r.push(`交易條件：${o.tradeTerm||"台中工廠自取"}${selfPickup(o)&&!/運費/.test(o.tradeTerm||"")?"，本報價不含運費":""}。`);
+  r.push(`付款方式：${o.payment||"匯款，請於提貨前付清全額；匯款手續費由匯款人負擔"}。`);
+  if(o.etd)r.push(`預計出貨日期：${slashDate(o.etd)}${selfPickup(o)?"（請客戶通知並安排貨車提貨）":""}。收到全額款項後即安排工廠備貨。`);
+  if(selfPickup(o)){r.push(`提貨地點：${o.pickup||FACTORY.addrZh+"（"+FACTORY.name+"）"}。`);
+    r.push(`提貨聯絡人：${o.contactShort||CONTACTS[o.orderType==="parts"?"parts":"machine"].short}，TEL 04-2683-4970 分機 ${extOf(o)}。提貨時請告知提貨訂單編號 ${o.piNo||""}。`)}
+  if(t.plt)r.push(`包裝：共 ${t.plt} 棧板${selfPickup(o)?"；提貨車輛請自行安排（整機含棧板，需使用貨車）":""}。`);
+  return r.join("\n")}
+function domPiSpec(o){const t=totals(o),rate=taxRate(o),deal=!!num(o.grandTotal);
+  const cols=[{h:"機種\nModel No.",w:12},{h:"品名\nDescription",w:32},{h:"數量\nQ'ty",w:7,a:"r",f:"qty"},{h:"單位\nUnit",w:7,a:"c"},{h:"單價 (未稅)\nUnit Price",w:13,a:"r",f:"twd0"},{h:"金額 (未稅)\nAmount",w:14,a:"r",f:"twd0"},{h:"備註\nRemark",w:15}];
+  const rows=(o.items||[]).map(i=>{const zero=i.kind==="charge"&&!num(i.price);return [i.model||"—",i.desc||i.nameZh||"",i.qty===""?"":num(i.qty),i.unit||"",zero?"已含":(i.price===""?"":num(i.price)),zero?"已含":itemAmt(i),i.remark&&i.remark!=="已含"?i.remark:""]});
+  return {pages:[{sheet:"訂購確認單",lang:"zh",cur:"TWD",blocks:[{t:"letterzh"},{t:"title",text:"訂購確認單 PROFORMA INVOICE"},
+    {t:"party",label:"客戶:",lines:[o.buyerName,...lines(o.buyerAddr),o.buyerAttn&&("聯絡人："+o.buyerAttn),o.buyerTel&&("電話："+o.buyerTel),o.buyerEmail&&("E-mail："+o.buyerEmail)].filter(Boolean),
+      right:[["日期:",slashDate(o.orderDate)],["訂單編號:",o.piNo||""],...(o.poNo?[["客戶訂單號:",o.poNo]]:[]),["幣別:","新台幣 (TWD)"]]},
+    {t:"table",cols,section:o.category||"健身器材 FITNESS EQUIPMENT",rows},
+    {t:"sums",rows:[["小計 (未稅)",t.subtotal],[`營業稅 ${rate}%`,t.tax],[(deal?"優惠價 ":"")+"總計 (含稅)",t.amount,true]]},
+    {t:"say",text:`${deal?"優惠價":""}總計：新台幣${zhMoney(t.amount)}（含 ${rate}% 營業稅）`},
+    {t:"list",title:"備註 REMARKS:",items:lines(o.piRemarks||defaultDomRemarks(o))},
+    {t:"lines",title:"匯款資料 BANK INFO.",items:BANK_ZH},
+    {t:"sign",left:[CO.zh+" "+CO.en],leftName:CO.signer,right:[o.buyerName||""],rightName:"請簽名確認以上內容。"}]}]}}
+
+const DOCS=[
+  {k:"dpi",n:"訂購確認單（國內）",fn:"訂購確認單",b:domPiSpec,xls:true,only:"domestic"},
+  {k:"pi",n:"PI 形式發票",fn:"PI",b:piSpec,xls:true,only:"export"},
+  {k:"cipl",n:"CI + PL",fn:"CI-PL",b:ciplSpec,xls:true,only:"export"},
+  {k:"factory",n:"工廠訂單／零件訂單",fn:"工廠訂單",b:factorySpec,xls:true},
+  {k:"booking",n:"出口貨運託運單（訂艙）",fn:"託運單",b:bookingSpec,xls:true,only:"export"},
+  {k:"marks",n:"嘜頭",fn:"嘜頭",b:marksSpec,xls:false},
+  {k:"customs",n:"報關資料（委任書 + CI + PL + 明細）",fn:"報關資料",b:customsSpec,xls:true,only:"export"}];
+function docFileName(d,o,ext){const fn=d.k==="factory"&&o.orderType==="parts"?"零件訂單":d.fn;
+  return ["NuPro",fn,o.piNo||"未編號",(o.clientShort||"").replace(/[^\w\-]+/g,""),compactDate(todayStr())].filter(Boolean).join("_")+"."+ext}
+
+if(typeof module!=="undefined")module.exports={zhMoney,domPiSpec,defaultDomRemarks,totals,piSpec,ciplSpec,factorySpec,bookingSpec,customsSpec,marksSpec,sayTotal,defaultPiRemarks,defaultFactoryRemarks,defaultBookingNotes,marksLines,docFileName,DOCS};
+
+</script>
+<script>
+/* ===== spec → HTML (preview + PDF) / Excel ===== */
+function h(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function fmtCell(v,f,cur){if(v===""||v==null)return "";if(typeof v!=="number")return v;
+  if(f==="twd0")return "NT$"+Math.round(v).toLocaleString("en-US");
+  if(f==="money")return fmtMoney(cur,v);if(f==="kg")return fmtKg(v);if(f==="cbm")return fmtCbm(v);if(f==="qty")return fmtQty(v);return String(v)}
+function blockHTML(b,pg){const cur=pg.cur||"USD";switch(b.t){
+  case "letterzh":return `<div class="d-letter"><div class="d-co">${h(CO.zh+" "+CO.en)}</div><div class="d-addr">${h("43856 "+CO.zhAddr)}</div><div class="d-addr">TEL: 04-2683-4970　E-MAIL: ${h(CO.email)}</div></div>`;
+  case "sums":return `<table class="d-sums">${b.rows.map(([k,v,strong])=>`<tr class="${strong?"st":""}"><th>${h(k)}</th><td>${h("NT$"+Math.round(num(v)).toLocaleString("en-US"))}</td></tr>`).join("")}</table>`;
+  case "letter":return `<div class="d-letter"><div class="d-co">${h(b.zh?CO.enU+" "+CO.zh:CO.en)}</div><div class="d-addr">${h(CO.addr)}</div>${b.zh?"":`<div class="d-addr">TEL: ${h(CO.tel)} E-MAIL: ${h(CO.email)}</div>`}</div>`;
+  case "title":return `<div class="d-title">${h(b.text)}</div>`;
+  case "party":return `<div class="d-party"><div class="d-pl"><span class="d-lab">${h(b.label)}</span><div>${b.lines.map(l=>`<div>${h(l)}</div>`).join("")}</div></div><table class="d-pr">${b.right.map(([k,v])=>`<tr><th>${h(k)}</th><td>${h(v)}</td></tr>`).join("")}</table></div>`;
+  case "kv":return `<table class="d-kv">${b.rows.map(([k,v])=>`<tr><th>${h(k)}</th><td>${h(v)}</td></tr>`).join("")}</table>`;
+  case "table":{const tw=b.cols.reduce((s,c)=>s+c.w,0);
+    return `<table class="d-tb"><colgroup>${b.cols.map(c=>`<col style="width:${(c.w/tw*100).toFixed(2)}%">`).join("")}</colgroup><thead><tr>${b.cols.map(c=>`<th>${h(c.h)}</th>`).join("")}</tr></thead><tbody>`+
+      (b.section?`<tr class="d-sec"><td colspan="${b.cols.length}">${h(b.section)}</td></tr>`:"")+
+      b.rows.map(r=>`<tr>${r.map((v,i)=>`<td class="a-${b.cols[i].a||"l"}">${h(fmtCell(v,b.cols[i].f,cur))}</td>`).join("")}</tr>`).join("")+
+      (b.total?`<tr class="d-tot">${b.total.map((v,i)=>`<td class="a-${b.cols[i].a||"l"}">${h(fmtCell(v,b.cols[i].f,cur))}</td>`).join("")}</tr>`:"")+`</tbody></table>`}
+  case "say":return `<div class="d-say">${h(b.text)}</div>`;
+  case "list":return b.items.length?`<div class="d-list"><div class="d-h">${h(b.title)}</div><ol>${b.items.map(x=>`<li>${h(x)}</li>`).join("")}</ol></div>`:"";
+  case "lines":return b.items.length?`<div class="d-lines"><div class="d-h">${h(b.title)}</div>${b.items.map(x=>`<div>${h(x)}</div>`).join("")}</div>`:"";
+  case "sign":{const side=(co,name)=>`<div class="d-sg"><div class="d-sgco">${co.map(h).join("<br>")}</div><div class="d-sgsp"></div>${b.lineSig?`<div class="d-sgln"></div>`:""}<div class="d-sgnm">${h(name||"")}</div></div>`;
+    return `<div class="d-sign">${side(b.left,b.leftName)}${b.right?side(b.right,b.rightName):"<div></div>"}</div>`}
+  }return ""}
+function poaHTML(o){const d=rocDate(o.ciDate||todayStr()),u=s=>`<span class="u">${h(s||"")}</span>`;
+  return `<div class="dp zh poa"><div class="poa-ver">最新修正日期：106 年 9 月 19 日</div><div class="d-title">個案委任書</div>
+  <p>委任人 ${u(CO.zh)} 為辦理貨物通關作業需要，茲依據關稅法第22條第1項規定，委任受任人(報關業者) ${u(o.broker||"　　　　　　")} 代為辦理貨物通關過程中依規定應為之各項手續，委託標的物為以下報單所載貨物：</p>
+  <p>□進口報單第 ${u("　　　　　　")} 號，分提單號碼：${u("　　　　　　")}（簡易申報必填）<br>■出口報單第 ${u(o.exportDeclNo||"　　　　　　")} 號，分提單號碼：${u("　　　　　　")}（簡易申報必填）<br>□轉運申請書</p>
+  <p>□未取得快遞業者所提供申報內容，故檢附進口貨物：□商業發票　□訂購單　□其他證明文件，(如　　　　)如後。</p>
+  <p>受任人對委託標的有為一切行為之權，並包括：簽認查驗結果、繳納稅費、提領或放棄貨物、認諾、收受　貴關有關本批貨物之一切通知與稅費繳納證等文件(或訊息)、領取報關貨物之貨樣，以及辦理出口貨物之退關、退關轉船、提領出倉等之特別委任權。</p>
+  <p>　　為辦理C2進出口報單檢附文件無紙化作業，對於未蓋有委任人公司章及負責人專用章之電子化文件，確係由委任人所出具並提供受任人無訛。</p>
+  <p>此致<br>財政部關務署 ${u(o.customsOffice||"　　　　")} 關</p>
+  <div class="poa-party"><div>委任人：${h(CO.zh)}　(簽章)</div><div>負責人姓名：${h(CO.rep)}　(簽章)</div><div>統一編號：${h(CO.taxId)}　　海關監管編號：</div><div>地址：${h(CO.zhAddr)}</div><div>電話：${h(CO.zhTel)}　(必填)</div></div>
+  <div class="poa-party"><div>受任人：${h(o.broker||"")}　(簽章)</div><div>負責人姓名：　　　　　(簽章)</div><div>報關業者箱號：　　　　電話：</div><div>地址：</div></div>
+  <div class="poa-date">中　華　民　國　${d.y}　年　${d.m}　月　${d.d}　日</div>
+  <div class="poa-note">【填表說明】<br>1. 書面委任書由報關人與納稅義務人共同簽署，已連線傳輸者，補送之非長期委任書免加蓋報關業及負責人章。<br>2. 除依法令規定需繳驗紙本正本或須由海關書面核章之文件外，其餘以電子傳輸方式傳送之報關文件皆屬「電子化文件」之範疇（委任人仍應於本委任書簽章）。</div></div>`}
+function markHTML(L){return `<div class="dp mark"><div class="mark-in">${L.map(x=>`<div>${h(x)}</div>`).join("")}</div></div>`}
+function pageHTML(pg){if(pg.custom==="poa")return poaHTML(pg.o);if(pg.custom==="mark")return markHTML(pg.lines);
+  return `<div class="dp ${pg.lang}">${pg.blocks.map(b=>blockHTML(b,pg)).join("")}</div>`}
+
+/* ---- libraries (loaded on first use) ---- */
+const LIBS={jspdf:"https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",h2c:"https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",exceljs:"https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"};
+const _lib={};
+function loadLib(k){return _lib[k]||(_lib[k]=new Promise((res,rej)=>{const s=document.createElement("script");s.src=LIBS[k];s.onload=()=>res();s.onerror=()=>{delete _lib[k];rej(new Error("lib"))};document.head.appendChild(s)}))}
+
+/* ---- PDF: render each page with html2canvas, slice to A4 ---- */
+async function specToPdf(spec){await Promise.all([loadLib("jspdf"),loadLib("h2c")]);try{await document.fonts.ready}catch(e){}
+  const {jsPDF}=window.jspdf,pdf=new jsPDF({unit:"mm",format:"a4",compress:true}),host=document.getElementById("render");let first=true;
+  for(const pg of spec.pages){host.innerHTML=pageHTML(pg);const el=host.firstElementChild;
+    const cv=await html2canvas(el,{scale:2,backgroundColor:"#ffffff",logging:false,windowWidth:1000});
+    const pagePx=Math.floor(cv.width*297/210);
+    for(let y=0;y<cv.height-4;y+=pagePx){const hh=Math.min(pagePx,cv.height-y),c=document.createElement("canvas");c.width=cv.width;c.height=hh;
+      const cx=c.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,c.width,hh);cx.drawImage(cv,0,y,cv.width,hh,0,0,cv.width,hh);
+      if(!first)pdf.addPage();first=false;pdf.addImage(c.toDataURL("image/jpeg",0.92),"JPEG",0,0,210,hh*210/cv.width)}}
+  host.innerHTML="";return pdf.output("arraybuffer")}
+
+/* ---- Excel ---- */
+function estLines(text,widthChars){return String(text??"").split("\n").reduce((s,l)=>{let w=0;for(const ch of l)w+=/[⺀-￿]/.test(ch)?2:1;return s+Math.max(1,Math.ceil(w*1.15/Math.max(4,widthChars*0.9)))},0)}
+function writeSheet(ws,pg){const tb=pg.blocks.find(b=>b.t==="table");const cols=tb?tb.cols:[{w:16},{w:16},{w:16},{w:16},{w:16},{w:16}];const n=cols.length,cur=pg.cur||"USD";
+  ws.columns=cols.map(c=>({width:c.w}));const F={name:"Arial",size:10},thin={style:"thin"},box={top:thin,left:thin,bottom:thin,right:thin};
+  const wsum=(a,b)=>cols.slice(a-1,b).reduce((s,c)=>s+c.w,0);
+  const put=(r,c1,c2,v,st={})=>{if(c2>c1)ws.mergeCells(r,c1,r,c2);const cell=ws.getCell(r,c1);cell.value=v;cell.font=Object.assign({},F,st.font||{});
+    cell.alignment=Object.assign({vertical:"top",wrapText:true},st.al||{});if(st.fmt)cell.numFmt=st.fmt;if(st.border)for(let c=c1;c<=c2;c++)ws.getCell(r,c).border=box;if(st.fill)cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:st.fill}};return cell};
+  const height=(r,ls)=>{ws.getRow(r).height=Math.max(15,ls*13)};
+  const nf=f=>f==="money"?`"${(CUR[cur]||{p:""}).p}"#,##0.00`:f==="kg"?"0.00":f==="cbm"?"0.000#":f==="qty"?"#,##0.###":f==="twd0"?'"NT$"#,##0':undefined;
+  let r=1;
+  for(const b of pg.blocks){switch(b.t){
+    case "letterzh":put(r,1,n,CO.zh+" "+CO.en,{font:{bold:true,size:16},al:{horizontal:"center"}});height(r,1.6);r++;
+      put(r,1,n,"43856 "+CO.zhAddr,{font:{size:9},al:{horizontal:"center"}});r++;put(r,1,n,"TEL: 04-2683-4970　E-MAIL: "+CO.email,{font:{size:9},al:{horizontal:"center"}});r+=2;break;
+    case "sums":for(const [k,v,st] of b.rows){put(r,n-2,n-2,k,{font:{bold:!!st},al:{horizontal:"right"}});put(r,n-1,n-1,Math.round(num(v)),{font:{bold:!!st},al:{horizontal:"right"},fmt:'"NT$"#,##0'});r++}r++;break;
+    case "letter":put(r,1,n,b.zh?CO.enU+" "+CO.zh:CO.en,{font:{bold:true,size:16},al:{horizontal:"center"}});height(r,1.6);r++;
+      put(r,1,n,CO.addr,{font:{size:9},al:{horizontal:"center"}});r++;if(!b.zh){put(r,1,n,`TEL: ${CO.tel} E-MAIL: ${CO.email}`,{font:{size:9},al:{horizontal:"center"}});r++}r++;break;
+    case "title":put(r,1,n,b.text,{font:{bold:true,size:14,underline:true},al:{horizontal:"center"}});height(r,1.5);r+=2;break;
+    case "party":{const rows=Math.max(b.lines.length,b.right.length),lc2=Math.max(2,n-3);for(let i=0;i<rows;i++){if(i===0)put(r,1,1,b.label,{font:{bold:true}});
+        if(b.lines[i]!=null)put(r,2,lc2,b.lines[i],{font:i===0?{bold:true}:{}});const rt=b.right[i];if(rt){put(r,n-2,n-2,rt[0],{font:{bold:true},al:{horizontal:"right"}});put(r,n-1,n,rt[1])}r++}r++;break}
+    case "kv":for(const [k,v] of b.rows){put(r,1,2,k,{font:{bold:true}});put(r,3,n,v);height(r,estLines(v,wsum(3,n)));r++}r++;break;
+    case "table":{b.cols.forEach((c,i)=>put(r,i+1,i+1,c.h,{font:{bold:true,size:9},al:{horizontal:"center",vertical:"middle"},border:true,fill:"FFE8ECF0"}));height(r,2.2);r++;
+      if(b.section){put(r,1,n,b.section,{font:{bold:true},border:true});r++}
+      const row=(vals,bold)=>{let ls=1;vals.forEach((v,i)=>{const c=b.cols[i];put(r,i+1,i+1,v===""?null:v,{font:bold?{bold:true}:{},al:{horizontal:c.a==="r"?"right":c.a==="c"?"center":"left"},fmt:typeof v==="number"?nf(c.f):undefined,border:true});ls=Math.max(ls,estLines(v,c.w))});height(r,ls);r++};
+      b.rows.forEach(v=>row(v,false));if(b.total)row(b.total,true);r++;break}
+    case "say":put(r,1,n,b.text,{font:{bold:true}});r+=2;break;
+    case "list":if(!b.items.length)break;put(r,1,n,b.title,{font:{bold:true}});r++;b.items.forEach((x,i)=>{const t=`${i+1}. ${x}`;put(r,1,n,t);height(r,estLines(t,wsum(1,n)));r++});r++;break;
+    case "lines":if(!b.items.length)break;put(r,1,n,b.title,{font:{bold:true}});r++;b.items.forEach(x=>{put(r,1,n,x);height(r,estLines(x,wsum(1,n)));r++});r++;break;
+    case "sign":{const half=Math.ceil(n/2);put(r,1,half,b.left.join("\n"),{font:{bold:true}});if(b.right)put(r,half+1,n,b.right.join("\n"),{font:{bold:true}});r+=4;
+      put(r,1,half,b.leftName||"",{});ws.getCell(r,1).border={top:thin};if(b.right){put(r,half+1,n,b.rightName||"",{});ws.getCell(r,half+1).border={top:thin}}r+=2;break}
+  }}
+  ws.pageSetup={paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:0.4,right:0.4,top:0.5,bottom:0.5,header:0.2,footer:0.2}};
+}
+async function specToXlsx(spec){await loadLib("exceljs");const wb=new ExcelJS.Workbook();wb.creator=CO.signer;
+  for(const pg of spec.pages){if(pg.custom)continue;writeSheet(wb.addWorksheet(pg.sheet),pg)}return wb.xlsx.writeBuffer()}
+
+</script>
+<script>
+/* ===== app ===== */
+const STAGES={
+  cust:{label:"客戶訂單",opts:[["inquiry","詢價中","idle"],["pi_sent","PI 已發","go"],["confirmed","PO 已確認","work"],["closed","已結案","done"],["cancelled","已取消","bad"]]},
+  fact:{label:"工廠下單",opts:[["none","未下單","idle"],["ordered","已下單","go"],["producing","生產中","work"],["ready","已完工","done"],["inspected","已驗貨","done"]]},
+  pay:{label:"貨款",opts:[["unpaid","未收款","idle"],["invoiced","已請款","go"],["deposit","已收訂金","work"],["paid","已收全款","done"],["overdue","逾期未付","bad"]]},
+  ship:{label:"出貨",opts:[["pending","未出貨","idle"],["booked","已訂艙","go"],["shipped","已出貨","work"],["delivered","已到貨","done"]]}};
+const FACTPAY=[["unpaid","未付"],["deposit","已付訂金"],["paid","已付清"]];
+const FILTERS=[["all","全部"],["attn","需處理"],["active","進行中"],["done","已完成"],["cancelled","已取消"]];
+const $=id=>document.getElementById(id);
+let db=null,assets=null,canWrite=true,downloads=null,orders=[],products=[],customers=[],filter="all",query="";
+let editingId=null,draft=null,dirty=false;
+let stock=[],stockLog=[],sOpen=null,sMode=null,sEditId=undefined;
+const clone=o=>JSON.parse(JSON.stringify(o));
+const esc=h;
+function lvl(s,v){const o=STAGES[s].opts.find(x=>x[0]===v);return o?o[2]:"idle"}
+function lab(s,v){const o=STAGES[s].opts.find(x=>x[0]===v);return o?o[1]:"—"}
+function money(c,v){return (c||"")+" "+num(v).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:2})}
+function amountOf(o){return totals(o).amount}
+function isDone(o){return o.cust==="cancelled"||o.cust==="closed"||(o.ship==="delivered"&&o.pay==="paid")}
+function bucket(o){if(o.cust==="cancelled")return"cancelled";if(isDone(o))return"done";return"active"}
+function flags(o){const f=[];if(o.cust==="cancelled")return f;const t=todayStr();
+  if(o.cust==="confirmed"&&o.fact==="none")f.push("待下單工廠");
+  if(o.factDue&&o.factDue<t&&["ordered","producing"].includes(o.fact))f.push("工廠逾期");
+  if(o.etd&&o.etd<t&&["pending","booked"].includes(o.ship))f.push("超過 ETD");
+  if(["shipped","delivered"].includes(o.ship)&&o.pay!=="paid")f.push("已出貨未收清");
+  if(o.pay==="overdue")f.push("貨款逾期");return f}
+function toast(m,ms){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms||2400)}
+function slug(s){return String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60)||("id-"+Date.now().toString(36))}
+function contactFor(type){const c=CONTACTS[type==="parts"?"parts":"machine"];return {contactZh:c.zh,contactShort:c.short,contactEn:c.en}}
+
+/* ---------- list ---------- */
+function renderChips(){const c={all:orders.length,attn:orders.filter(o=>flags(o).length).length,active:orders.filter(o=>bucket(o)==="active").length,done:orders.filter(o=>bucket(o)==="done").length,cancelled:orders.filter(o=>bucket(o)==="cancelled").length};
+  $("chips").innerHTML=FILTERS.map(([k,l])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${filter===k}">${l}<span class="c">${c[k]}</span></button>`).join("")}
+function sumByCur(list,fn){const m={};list.forEach(o=>{const v=fn(o);if(v>0)m[o.currency||"USD"]=(m[o.currency||"USD"]||0)+v});return m}
+function fmtCurMap(m){const k=Object.keys(m);return k.length?k.map(c=>money(c,m[c])).join(" · "):"—"}
+function renderKpis(){const act=orders.filter(o=>bucket(o)==="active");
+  $("kActive").textContent=act.length;$("kActiveSub").textContent=fmtCurMap(sumByCur(act,amountOf));
+  $("kToFactory").textContent=orders.filter(o=>o.cust==="confirmed"&&o.fact==="none").length;
+  const prod=orders.filter(o=>o.cust!=="cancelled"&&["ordered","producing"].includes(o.fact));$("kProd").textContent=prod.length;
+  const due=prod.map(o=>o.factDue).filter(Boolean).sort()[0];$("kProdSub").textContent=due?"最近交期 "+due:"—";
+  const ar=orders.filter(o=>o.cust!=="cancelled"&&o.pay!=="paid"&&["pi_sent","confirmed","closed"].includes(o.cust));
+  const m=sumByCur(ar,o=>Math.max(0,amountOf(o)-num(o.received))),ks=Object.keys(m);
+  $("kAR").textContent=ks.length?money(ks[0],m[ks[0]]):"0";$("kARSub").textContent=ks.length>1?ks.slice(1).map(c=>money(c,m[c])).join(" · "):ar.length+" 筆訂單";
+  const ts=orders.filter(o=>o.cust!=="cancelled"&&o.cust!=="inquiry"&&["pending","booked"].includes(o.ship));$("kToShip").textContent=ts.length;
+  const etd=ts.map(o=>o.etd).filter(Boolean).sort()[0];$("kToShipSub").textContent=etd?"最近 ETD "+etd:"—"}
+function stageCell(o,s,meta){const v=o[s];return `<div class="stage"><span class="mlab">${STAGES[s].label}</span><select class="s-${lvl(s,v)}" data-id="${esc(o.id)}" data-stage="${s}" aria-label="${STAGES[s].label}" ${canWrite?"":"disabled"}>${STAGES[s].opts.map(([k,l])=>`<option value="${k}" ${k===v?"selected":""}>${l}</option>`).join("")}</select><span class="meta">${meta||"&nbsp;"}</span></div>`}
+function itemsSummary(o){const g=goods(o);if(!g.length)return o.itemsText||"—";return g.slice(0,3).map(i=>`${i.model||i.desc||"?"}${i.partNo?" "+i.partNo:""} ×${fmtQty(i.qty)}`).join("、")+(g.length>3?` 等 ${g.length} 項`:"")}
+function renderList(){renderChips();renderKpis();const q=query.trim().toLowerCase();
+  const list=orders.filter(o=>{if(filter==="attn"&&!flags(o).length)return false;if(["active","done","cancelled"].includes(filter)&&bucket(o)!==filter)return false;
+    if(q&&![o.buyerName,o.client,o.piNo,o.poNo,o.country,o.factNo,o.bl,itemsSummary(o)].join(" ").toLowerCase().includes(q))return false;return true})
+    .sort((a,b)=>(bucket(a)==="active"?0:1)-(bucket(b)==="active"?0:1)||String(b.orderDate||"").localeCompare(String(a.orderDate||"")));
+  if(!orders.length){$("list").innerHTML=`<div class="empty"><strong>還沒有訂單</strong><span>按「＋ 新增訂單」建立第一筆。</span></div>`;return}
+  if(!list.length){$("list").innerHTML=`<div class="empty"><strong>沒有符合的訂單</strong><span>換一個篩選或清除搜尋字。</span></div>`;return}
+  $("list").innerHTML=list.map(o=>{const fl=flags(o),amt=amountOf(o),ar=Math.max(0,amt-num(o.received));
+    return `<div class="row ${fl.length?"flagged":""}"><div class="who" data-open="${esc(o.id)}" role="button" tabindex="0">
+      <div class="pi">${esc(o.piNo||"未編號")}${o.country?" · "+esc(o.country):""}</div><div class="client">${esc(o.buyerName||o.client||"(未填客戶)")}</div>
+      <div class="flags">${o.market==="domestic"?'<span class="flag type">國內</span>':""}<span class="flag type">${o.orderType==="parts"?"零件":"整機"}</span>${(o.attachments||[]).length?`<span class="flag sample">附件 ${o.attachments.length}</span>`:""}${o.sample?'<span class="flag sample">範例</span>':""}${fl.map(x=>`<span class="flag">${x}</span>`).join("")}</div></div>
+      <div class="goods"><div class="items">${esc(itemsSummary(o))}</div><div class="amt">${amt?esc(fmtMoney(o.currency,amt)):"—"}</div></div>
+      ${stageCell(o,"cust",o.orderDate?"PI "+o.orderDate:"")}${stageCell(o,"fact",o.factDue?"交期 "+o.factDue:(o.factDate?"下單 "+o.factDate:""))}
+      ${stageCell(o,"pay",amt?(ar>0?"未收 "+money(o.currency,ar):"已收清"):"")}${stageCell(o,"ship",o.shipDate?"出貨 "+o.shipDate:(o.etd?"ETD "+o.etd:""))}</div>`}).join("")}
+
+/* ---------- editor ---------- */
+function blank(){return Object.assign({market:"export",taxRate:"",grandTotal:"",attachments:[],orderType:"machine",customerId:"",clientShort:"",buyerName:"",buyerAddr:"",buyerAttn:"",buyerTel:"",buyerEmail:"",notify:"",customsInfo:"",country:"",
+  piNo:"",poNo:"",currency:"USD",amount:"",orderDate:todayStr(),ciDate:"",tradeTerm:"EXW Taichung, Taiwan",payment:"",category:"",brand:"",items:[],packages:[],ctnTotal:"",markHead:"",
+  shipBy:"",loadPort:"",dischargePort:"",destPort:"",fromTo:"",pickup:"",readyEn:"",readyZh:"",containerType:"",containerQty:"",
+  piRemarks:"",ciRemarks:"",plRemarks:"",factoryRemarks:"",bookingNotes:"",broker:"",customsOffice:"",exportDeclNo:"",
+  cust:"pi_sent",fact:"none",factNo:"",factDate:"",factDue:"",factPay:"unpaid",pay:"unpaid",terms:"",received:"",payDate:"",ship:"pending",method:"",etd:"",shipDate:"",bl:"",notes:""},contactFor("machine"))}
+function blankItem(kind){return {kind:kind||"goods",model:"",clientModel:"",partNo:"",factoryCode:"",desc:kind==="charge"?"PALLETS":"",descFactory:"",nameZh:kind==="charge"?"棧板":"",qty:1,unit:kind==="charge"?"-":"SET",price:"",cost:"",nw:"",gw:"",hs:"",remark:"",factoryRemark:"",factorySpec:""}}
+function fillSel(id,opts){$(id).innerHTML=opts.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}
+fillSel("f_cust",STAGES.cust.opts);fillSel("f_fact",STAGES.fact.opts);fillSel("f_pay",STAGES.pay.opts);fillSel("f_ship",STAGES.ship.opts);fillSel("f_factPay",FACTPAY);
+function setDomClass(){$("sheet").classList.toggle("is-dom",draft&&draft.market==="domestic")}
+function setForm(){setDomClass();renderFiles();document.querySelectorAll("#sheet [data-k]").forEach(el=>{const v=draft[el.dataset.k];el.value=v==null?"":v});renderCustPick();renderProdPick();renderItems();renderPkgs();refreshCalcs()}
+function selectTab(id){document.querySelectorAll("#tabs .tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===id));
+  document.querySelectorAll("#sheet .pane[id^='t-']").forEach(p=>p.hidden=p.id!==id);if(id==="t-docs")renderDocs();if(id==="t-files")renderFiles();}
+function openSheet(id){editingId=id||null;const o=id?orders.find(x=>x.id===id):null;if(id&&!o)return;
+  draft=Object.assign(blank(),o?clone(o):{});delete draft.id;if(!draft.buyerName&&draft.client)draft.buyerName=draft.client;
+  draft.items=draft.items||[];draft.packages=draft.packages||[];draft.attachments=draft.attachments||[];dirty=false;
+  $("sheetTitle").textContent=id?(draft.piNo?draft.piNo+" · ":"")+(draft.buyerName||"編輯訂單"):"新增訂單";
+  setForm();selectTab("t-basic");resetFoot();$("btnSave").disabled=!canWrite;$("preview").hidden=true;$("scrim").hidden=false;$("sheet").scrollTop=0}
+function closeSheet(force){if(dirty&&!force){$("delZone").innerHTML=`<span class="confirm">有未儲存的修改。<button type="button" class="danger sm" id="btnDiscard">放棄修改</button><button type="button" class="sm" id="btnKeep">繼續編輯</button></span>`;return}
+  $("scrim").hidden=true;editingId=null;draft=null;dirty=false}
+function resetFoot(){$("delZone").innerHTML=editingId&&canWrite?`<button type="button" class="danger" id="btnDel">刪除訂單</button>`:""}
+function markDirty(){dirty=true}
+
+/* customers / products pickers */
+function renderCustPick(){$("custPick").innerHTML=`<option value="">從客戶資料帶入…</option>`+customers.map(c=>`<option value="${esc(c.id)}" ${c.id===draft.customerId?"selected":""}>${esc(c.short?c.short+" · ":"")}${esc(c.name)}</option>`).join("")}
+function renderProdPick(){$("prodPick").innerHTML=`<option value="">＋ 從產品主檔加入…</option>`+products.map(p=>`<option value="${esc(p.id)}">${esc([p.model,p.partNo,p.desc].filter(Boolean).join(" · "))}</option>`).join("")}
+function applyCustomer(c){Object.assign(draft,{customerId:c.id,buyerName:c.name||"",clientShort:c.short||"",country:c.country||"",buyerAddr:c.addr||"",buyerAttn:c.attn||"",buyerTel:c.tel||"",buyerEmail:c.email||"",notify:c.notify||"",customsInfo:c.customsInfo||""});
+  if(c.markHead)draft.markHead=c.markHead;["currency","tradeTerm","payment","destPort","shipBy"].forEach(k=>{if(c[k])draft[k]=c[k]});markDirty();setForm();toast("已帶入客戶資料："+(c.short||c.name))}
+function itemFromProduct(p){const it=blankItem(p.kind||"goods");["model","clientModel","partNo","factoryCode","desc","descFactory","nameZh","unit","price","cost","nw","gw","hs","factorySpec"].forEach(k=>{if(p[k]!=null&&p[k]!=="")it[k]=p[k]});
+  it.pid=p.id;["perPallet","palL","palW","palH","palKg"].forEach(k=>{if(p[k]!=null&&p[k]!=="")it[k]=p[k]});return it}
+
+/* items */
+const IF=[["model","Model No."],["clientModel","Client Model No."],["partNo","Part#"],["factoryCode","工廠料號 / 代號"],["desc","英文品名 Description","c2"],["nameZh","中文名稱"],["descFactory","工廠單英文品名"],
+  ["qty","Q'ty","n"],["unit","Unit"],["price","售價 Unit Price","n"],["cost","工廠單價 NT$","n"],["nw","單台 N.W. kg","n"],["gw","單台 G.W. kg","n"],["hs","HS Code"],["remark","備註（客戶單據）"],["factoryRemark","備註（工廠單）","c2"],["factorySpec","工廠規格說明（多行，整機訂單 Description 用）","ta"]];
+function renderItems(){const box=$("itemsBox");if(!draft.items.length){box.innerHTML=`<div class="empty"><strong>還沒有品項</strong><span>從產品主檔加入，或按「＋ 空白品項」。</span></div>`;return}
+  box.innerHTML=draft.items.map((it,i)=>`<div class="item ${it.kind==="charge"?"charge":""}"><div class="ihead"><strong>${i+1}. ${esc(it.kind==="charge"?"費用":"品項")}</strong>
+    <span class="bar"><select data-i="${i}" data-ik="kind" aria-label="類別"><option value="goods" ${it.kind!=="charge"?"selected":""}>貨品（計入數量）</option><option value="charge" ${it.kind==="charge"?"selected":""}>費用（不計數量）</option></select>
+    <button type="button" class="sm" data-act="up" data-i="${i}" ${i===0?"disabled":""}>上移</button><button type="button" class="sm" data-act="saveprod" data-i="${i}">存入產品主檔</button><button type="button" class="sm danger" data-act="delitem" data-i="${i}">刪除</button></span></div>
+    ${IF.map(([k,l,t])=>`<label class="${t==="c2"?"c2":t==="ta"?"full":""}">${l}${t==="ta"?`<textarea data-i="${i}" data-ik="${k}" rows="2">${esc(it[k]??"")}</textarea>`:`<input data-i="${i}" data-ik="${k}" ${t==="n"?'type="number" step="any" inputmode="decimal"':""} value="${esc(it[k]??"")}">`}</label>`).join("")}
+    <div class="calc" data-ical="${i}"></div></div>`).join("")}
+function renderPkgs(){const box=$("pkgBox");if(!draft.packages.length){box.innerHTML=`<div class="hint">尚未設定包裝。整機可按「依產品自動計算棧板」。</div>`;return}
+  box.innerHTML=draft.packages.map((p,i)=>`<div class="item"><div class="ihead"><strong>${i+1}. ${p.kind==="PLT"?"棧板":"紙箱"}</strong><span class="bar"><select data-p="${i}" data-pk="kind" aria-label="包裝類型"><option value="PLT" ${p.kind==="PLT"?"selected":""}>棧板 PLT</option><option value="CTN" ${p.kind!=="PLT"?"selected":""}>紙箱 CTN</option></select><button type="button" class="sm danger" data-act="delpkg" data-i="${i}">刪除</button></span></div>
+    ${[["count","數量"],["l","L cm"],["w","W cm"],["h","H cm"],["weight",p.kind==="PLT"?"每板自重 kg":"每箱毛重 kg"]].map(([k,l])=>`<label>${l}<input data-p="${i}" data-pk="${k}" type="number" step="any" inputmode="decimal" value="${esc(p[k]??"")}"></label>`).join("")}
+    <label>編號（空白＝自動）<input data-p="${i}" data-pk="cno" value="${esc(p.cno??"")}"></label><label class="full">說明（空白＝PALLETS / CARTONS）<input data-p="${i}" data-pk="desc" value="${esc(p.desc??"")}"></label></div>`).join("")}
+function refreshCalcs(){if(!draft)return;const t=totals(draft),cur=draft.currency||"USD";
+  document.querySelectorAll("[data-ical]").forEach(el=>{const it=draft.items[+el.dataset.ical];if(!it)return;el.textContent=`售價小計 ${fmtMoney(cur,itemAmt(it))} ｜ 工廠小計 ${fmtMoney("TWD",itemCost(it))}${it.kind!=="charge"&&num(it.gw)?` ｜ G.W. ${fmtKg(num(it.qty)*num(it.gw))} kg`:""}`});
+  $("itemsCalc").textContent=isDomestic(draft)?`合計數量 ${fmtQty(t.qty)} ${t.unitLabel} ｜ 小計(未稅) NT$${Math.round(t.subtotal).toLocaleString("en-US")} ｜ 營業稅 ${taxRate(draft)}% NT$${Math.round(t.tax).toLocaleString("en-US")} ｜ 總計(含稅) NT$${Math.round(t.amount).toLocaleString("en-US")} ｜ 工廠合計 ${fmtMoney("TWD",t.cost)}${t.cost>t.subtotal?"（工廠價高於未稅售價）":""}`
+    :`合計數量 ${fmtQty(t.qty)} ${t.unitLabel} ｜ 售價合計 ${fmtMoney(cur,t.amount)} ｜ 工廠合計 ${fmtMoney("TWD",t.cost)}`;
+  $("packCalc").textContent=`${pkgLabel(t)||"未設定包裝"} ｜ N.W. ${fmtKg(t.nw)} kg ｜ G.W. ${fmtKg(t.gw)} kg ｜ ${fmtCbm(t.cbm)} CBM${t.vol?` ｜ 材積重 ${fmtKg(t.vol)} kg`:""} ｜ 嘜頭：${marksLines(draft,t).join(" / ")}`;
+  $("costCalc").textContent=`工廠應付合計 ${fmtMoney("TWD",t.cost)}`;
+  $("calcAR").textContent=t.amount?`訂單金額 ${fmtMoney(cur,t.amount)} ｜ 未收 ${fmtMoney(cur,Math.max(0,t.amount-num(draft.received)))}（已收 ${Math.round(num(draft.received)/t.amount*100)}%）`:"未收：—"}
+
+/* save / delete */
+function packForSave(){const d=clone(draft);d.client=d.buyerName;d.updatedAt=new Date().toISOString();if(!editingId)d.createdAt=d.updatedAt;delete d.sample;return d}
+async function save(e){e.preventDefault();if(!db)return toast("目前無法儲存，請稍後再試");if(!draft.buyerName.trim()){selectTab("t-basic");$("f_buyerName").focus();return}
+  $("btnSave").disabled=true;try{const d=packForSave();if(editingId){await db.collection("orders").doc(editingId).set(d)}else{const ref=await db.collection("orders").add(d);editingId=ref.id}
+    dirty=false;toast("已儲存");resetFoot();$("sheetTitle").textContent=(draft.piNo?draft.piNo+" · ":"")+draft.buyerName}catch(err){handleErr(err)}finally{$("btnSave").disabled=!canWrite}}
+async function del(){if(!editingId||!db)return;try{await db.collection("orders").doc(editingId).delete();closeSheet(true);toast("已刪除")}catch(err){handleErr(err)}}
+async function quickSet(id,stage,val){if(!db)return;const o=orders.find(x=>x.id===id);const patch={[stage]:val,updatedAt:new Date().toISOString()},t=todayStr();
+  if(o&&stage==="fact"&&val==="ordered"&&!o.factDate)patch.factDate=t;if(o&&stage==="ship"&&val==="shipped"&&!o.shipDate)patch.shipDate=t;
+  if(o&&stage==="pay"&&val==="paid"){const a=amountOf(o);if(a&&num(o.received)<a){patch.received=a;patch.payDate=t}}
+  try{await db.collection("orders").doc(id).update(patch);toast(STAGES[stage].label+"：已改為「"+lab(stage,val)+"」")}catch(err){handleErr(err);renderList()}}
+function handleErr(err){const c=err&&err.code;if(c==="invalid_argument"){canWrite=false;toast("你沒有修改權限，目前為唯讀");renderList();return}
+  if(c==="quota_exceeded"){toast("資料已達上限，請刪除舊資料後再試");return}toast("儲存失敗，請稍後再試")}
+async function saveCustomer(){if(!db||!draft.buyerName.trim())return toast("請先填公司名稱");const id=draft.customerId||slug(draft.clientShort||draft.buyerName);
+  const c={name:draft.buyerName,short:draft.clientShort,country:draft.country,addr:draft.buyerAddr,attn:draft.buyerAttn,tel:draft.buyerTel,email:draft.buyerEmail,notify:draft.notify,markHead:draft.markHead,customsInfo:draft.customsInfo,currency:draft.currency,tradeTerm:draft.tradeTerm,payment:draft.payment,destPort:draft.destPort,shipBy:draft.shipBy};
+  const old=customers.find(x=>x.id===id);if(old&&old.notes)c.notes=old.notes;c.updatedAt=new Date().toISOString();
+  try{await db.collection("customers").doc(id).set(c);draft.customerId=id;markDirty();toast(old?"已更新客戶資料":"已存為新客戶")}catch(err){handleErr(err)}}
+async function saveItemAsProduct(i){const it=draft.items[i];if(!db||!it)return;if(!it.model&&!it.partNo&&!it.desc)return toast("請先填 Model No. 或品名");
+  const id=it.pid||slug([it.model,it.partNo||it.factoryCode].filter(Boolean).join("-")||it.desc);const old=products.find(p=>p.id===id)||{};
+  const p=Object.assign({},old,{model:it.model,clientModel:it.clientModel,partNo:it.partNo,factoryCode:it.factoryCode,desc:it.desc,descFactory:it.descFactory,nameZh:it.nameZh,unit:it.unit,price:it.price,currency:draft.currency,cost:it.cost,nw:it.nw,gw:it.gw,hs:it.hs,kind:it.kind,factorySpec:it.factorySpec,updatedAt:new Date().toISOString()});delete p.id;
+  try{await db.collection("products").doc(id).set(p);it.pid=id;markDirty();toast(products.find(x=>x.id===id)?"已更新產品主檔":"已存入產品主檔")}catch(err){handleErr(err)}}
+function autoPallet(){const groups={};let qty=0;draft.items.filter(i=>i.kind!=="charge").forEach(it=>{const per=num(it.perPallet);if(!per)return;qty+=num(it.qty);
+    const key=[it.palL,it.palW,it.palH,it.palKg,per].join("|");(groups[key]=groups[key]||{per,l:it.palL,w:it.palW,h:it.palH,kg:it.palKg,q:0}).q+=num(it.qty)});
+  const gs=Object.values(groups);if(!gs.length)return toast("品項沒有「一板裝幾台」資料，請先在產品主檔設定，或手動新增棧板");
+  draft.packages=draft.packages.filter(p=>p.kind!=="PLT").concat(gs.map(g=>({kind:"PLT",count:Math.ceil(g.q/g.per),l:g.l,w:g.w,h:g.h,weight:g.kg,cno:"",desc:""})));
+  if(!num(draft.ctnTotal)){draft.ctnTotal=qty;$("f_ctnTotal").value=qty}markDirty();renderPkgs();refreshCalcs();toast(`已計算：${draft.packages.filter(p=>p.kind==="PLT").reduce((s,p)=>s+p.count,0)} 板`)}
+
+/* documents */
+function renderDocs(){const w=[];if(!draft.piNo)w.push("尚未填 P/I No.");if(!draft.buyerName)w.push("尚未填客戶名稱");if(!draft.items.length)w.push("尚未加入品項");
+  if(!draft.packages.length&&!isDomestic(draft))w.push("尚未設定包裝（PL、訂艙單、嘜頭需要）");
+  $("docWarn").innerHTML=w.length?`<div class="warnbox">${w.join("；")}。文件仍可產生，但會有空白欄位。</div>`:"";
+  const mk=isDomestic(draft)?"domestic":"export";
+  $("docList").innerHTML=DOCS.filter(d=>!d.only||d.only===mk).map(d=>`<div class="docrow"><span class="dn">${esc(d.k==="factory"?(draft.orderType==="parts"?"零件訂單":"工廠訂單（整機）"):d.n)}</span><span class="bar">
+    <button type="button" class="sm" data-doc="${d.k}" data-out="preview">預覽</button><button type="button" class="sm primary" data-doc="${d.k}" data-out="pdf">PDF</button>${d.xls?`<button type="button" class="sm" data-doc="${d.k}" data-out="xlsx">Excel</button>`:""}</span></div>`).join("")}
+function docDraft(){const d=clone(draft);d.client=d.buyerName;return d}
+function showPreview(spec){const pv=$("preview");pv.hidden=false;const pages=spec.pages.slice(0,6);
+  pv.innerHTML=pages.map(pg=>`<div class="pvwrap">${pageHTML(pg)}</div>`).join("")+(spec.pages.length>6?`<div class="hint">共 ${spec.pages.length} 頁，預覽顯示前 6 頁。</div>`:"");
+  const sc=Math.min(1,(pv.clientWidth-26)/794);pv.querySelectorAll(".pvwrap").forEach(w=>{const el=w.firstElementChild;el.style.transform=`scale(${sc})`;w.style.width=794*sc+"px";w.style.height=el.offsetHeight*sc+"px"});
+  pv.scrollIntoView({behavior:"smooth",block:"start"})}
+let busy=false;
+async function runDoc(k,out){const d=DOCS.find(x=>x.k===k);if(!d||!draft)return;const o=docDraft(),spec=d.b(o);
+  if(out==="preview")return showPreview(spec);
+  if(!downloads)return toast("這個檢視無法下載檔案，請在 claude.ai 或 Claude App 開啟此頁");if(busy)return;busy=true;
+  document.querySelectorAll("[data-doc]").forEach(b=>b.disabled=true);toast(out==="pdf"?"正在產生 PDF…":"正在產生 Excel…",20000);
+  try{const data=out==="pdf"?await specToPdf(spec):await specToXlsx(spec);const r=await downloads.save({filename:docFileName(d,o,out),data});
+    toast(r&&r.status==="saved"?"已下載 "+docFileName(d,o,out):"已送出檔案")}
+  catch(e){if(e&&e.message==="lib")toast("無法載入產生工具，請確認網路後再試");else if(e&&e.code==="unavailable"){downloads=null;toast("這個檢視無法下載檔案")}else if(e&&(e.code==="declined"||e.code==="cancelled"))toast("已取消下載");else{console.error(e);toast("產生失敗，請再試一次")}}
+  finally{busy=false;document.querySelectorAll("[data-doc]").forEach(b=>b.disabled=false)}}
+
+/* ---------- master data ---------- */
+const MD={products:{title:"產品主檔",coll:"products",key:p=>[p.model,p.partNo||p.factoryCode].filter(Boolean).join(" · ")||p.desc,sub:p=>[p.nameZh||p.desc,p.price!==""&&p.price!=null&&("售價 "+(p.currency||"")+" "+p.price),p.priceDom&&("國內 NT$"+p.priceDom),p.cost&&("工廠 NT$"+p.cost)].filter(Boolean).join(" · "),
+  idOf:p=>slug([p.model,p.partNo||p.factoryCode].filter(Boolean).join("-")||p.desc),
+  fields:[["model","Model No."],["clientModel","Client Model No."],["partNo","Part#"],["factoryCode","工廠料號 / 代號"],["desc","英文品名 Description","c2"],["nameZh","中文名稱"],["descFactory","工廠單英文品名"],
+    ["kind","類別","sel"],["unit","單位 (SET / PC)"],["hs","HS Code"],["price","外銷售價 Unit Price","n"],["currency","售價幣別"],["priceDom","國內售價 NT$（未稅）","n"],["priceNote","定價備註（各客戶 / 市場價格、報價有效期）","ta"],["cost","工廠單價 NT$","n"],["nw","單台淨重 N.W. kg","n"],["gw","單台毛重 G.W. kg","n"],
+    ["perPallet","一板裝幾台","n"],["palL","棧板 L cm","n"],["palW","棧板 W cm","n"],["palH","棧板 H cm（含貨）","n"],["palKg","棧板自重 kg","n"],["factorySpec","工廠規格說明（多行）","ta"],["notes","備註","ta"]]},
+  customers:{title:"客戶資料",coll:"customers",key:c=>c.short||c.name,sub:c=>[c.name,c.country].filter(Boolean).join(" · "),idOf:c=>slug(c.short||c.name),
+  fields:[["name","公司名稱","c2"],["short","簡稱"],["country","國家"],["addr","地址（多行）","ta"],["attn","Attn","c2"],["tel","TEL"],["email","E-mail"],["notify","Notify Party","c2"],["markHead","嘜頭第一行","c2"],
+    ["customsInfo","進口國海關資料","ta"],["currency","幣別"],["tradeTerm","貿易條件"],["payment","付款條件","c2"],["destPort","目的港"],["shipBy","運送方式"],["notes","備註","ta"]]}};
+let mKind=null,mId=null,mDraft=null;
+function mData(){return mKind==="products"?products:customers}
+function openMaster(kind){mKind=kind;$("mTitle").textContent=MD[kind].title;$("mq").value="";$("mscrim").hidden=false;const first=mData()[0];mEdit(first?first.id:null)}
+function renderMList(){const def=MD[mKind],q=$("mq").value.trim().toLowerCase();const list=mData().filter(x=>!q||JSON.stringify(x).toLowerCase().includes(q));
+  $("mList").innerHTML=list.length?list.map(x=>`<div class="mrow" data-mid="${esc(x.id)}" aria-current="${x.id===mId}" role="button" tabindex="0"><span><strong>${esc(def.key(x))}</strong></span><span class="mk">${esc(def.sub(x))}</span></div>`).join(""):`<div class="empty"><strong>${mData().length?"沒有符合的資料":"還沒有資料"}</strong><span>按「＋ 新增」建立。</span></div>`}
+function mEdit(id){mId=id;const x=id?mData().find(r=>r.id===id):null;mDraft=x?clone(x):{kind:"goods",unit:"SET",currency:"USD"};delete mDraft.id;
+  $("mFormTitle").textContent=x?"編輯："+MD[mKind].key(x):"新增";
+  $("mForm").innerHTML=`<legend id="mFormTitle">${esc(x?"編輯："+MD[mKind].key(x):"新增")}</legend>`+MD[mKind].fields.map(([k,l,t])=>`<label class="${t==="c2"?"c2":t==="ta"?"full":""}">${l}${
+    t==="ta"?`<textarea data-mk="${k}" rows="2">${esc(mDraft[k]??"")}</textarea>`:t==="sel"?`<select data-mk="${k}"><option value="goods" ${mDraft[k]!=="charge"?"selected":""}>貨品</option><option value="charge" ${mDraft[k]==="charge"?"selected":""}>費用</option></select>`:
+    `<input data-mk="${k}" ${t==="n"?'type="number" step="any" inputmode="decimal"':""} value="${esc(mDraft[k]??"")}">`}</label>`).join("");
+  $("mDelZone").innerHTML=x&&canWrite?`<button type="button" class="danger" id="mDel">刪除</button>`:"";$("mSave").disabled=!canWrite;renderMList()}
+async function mSave(e){e.preventDefault();if(!db)return;const def=MD[mKind];const id=mId||def.idOf(mDraft);
+  if(mKind==="customers"&&!String(mDraft.name||"").trim())return toast("請填公司名稱");if(mKind==="products"&&!mDraft.model&&!mDraft.partNo&&!mDraft.desc)return toast("請填 Model No. 或品名");
+  mDraft.updatedAt=new Date().toISOString();try{await db.collection(def.coll).doc(id).set(mDraft);mId=id;toast("已儲存")}catch(err){handleErr(err)}}
+async function mDelete(){if(!db||!mId)return;try{await db.collection(MD[mKind].coll).doc(mId).delete();toast("已刪除");mEdit(null)}catch(err){handleErr(err)}}
+
+/* ---------- stock ---------- */
+const MV={in:["入庫","+","in"],out:["出庫","−","out"],count:["盤點","=","cnt"]};
+function stockQty(x){return num(x.qty)}
+function renderStockKpi(){if(!stock.length){$("kStock").textContent="—";$("kStockSub").textContent="點此查看 / 盤點";return}
+  $("kStock").textContent=stock.reduce((a,x)=>a+stockQty(x),0).toLocaleString("en-US");
+  $("kStockSub").textContent=stock.slice().sort((a,b)=>(a.sort||99)-(b.sort||99)).map(x=>`${x.nameZh||x.model} ${fmtQty(x.qty)}`).join(" · ")}
+function sortedStock(){return stock.slice().sort((a,b)=>(a.sort||99)-(b.sort||99)||String(a.nameZh).localeCompare(String(b.nameZh)))}
+function openStock(){$("sscrim").hidden=false;sOpen=null;sMode=null;sEditId=undefined;renderStock()}
+function renderStock(){if($("sscrim").hidden)return;const L=sortedStock();
+  $("sTotal").innerHTML=L.length?`合計 <b>${esc(L.reduce((a,x)=>a+stockQty(x),0).toLocaleString("en-US"))}</b> 台 · ${L.length} 個品項`:"";
+  $("sNew").hidden=!canWrite;
+  $("sList").innerHTML=L.length?L.map(x=>{const low=x.safety!==""&&x.safety!=null&&stockQty(x)<=num(x.safety);
+    const meta=[x.countDate&&`最後盤點 ${slashDate(x.countDate)}${x.countBy?"（"+x.countBy+"）":""}`,x.lastMove&&`最後異動 ${slashDate(x.lastMove)}`,low&&`低於安全庫存 ${fmtQty(x.safety)}`,x.location&&`位置：${x.location}`,x.notes].filter(Boolean);
+    return `<div class="stk${low?" low":""}" data-sid="${esc(x.id)}"><div><div class="nm">${esc(x.nameZh||x.model||"")}${x.nameEn?` <span class="al">${esc(x.nameEn)}</span>`:""}</div><div class="al">${esc(x.models||"")}</div></div>
+    <div class="q">${esc(fmtQty(x.qty))}<small>${esc(x.unit||"台")}</small></div>
+    ${meta.length?`<div class="mt">${meta.map(esc).join(" · ")}</div>`:""}
+    ${canWrite?`<div class="bar"><button type="button" class="sm" data-smv="in">＋ 入庫</button><button type="button" class="sm" data-smv="out">− 出庫</button><button type="button" class="sm" data-smv="count">盤點</button><button type="button" class="sm ghost" data-sedit="1">編輯</button></div>`:""}
+    ${sOpen===x.id&&sMode?mvForm(x):""}</div>`}).join(""):`<div class="empty"><strong>還沒有庫存品項</strong><span>按「＋ 新增庫存品項」建立。</span></div>`;
+  $("sEdit").innerHTML=sEditId!==undefined?editStockForm(sEditId?stock.find(x=>x.id===sEditId):null):"";
+  const cur=$("sLogFilter").value;$("sLogFilter").innerHTML=`<option value="">全部品項</option>`+L.map(x=>`<option value="${esc(x.id)}" ${x.id===cur?"selected":""}>${esc(x.nameZh||x.model)}</option>`).join("");
+  renderStockLog();if(sOpen&&sMode){const f=document.querySelector("#sList [data-mvqty]");if(f)f.focus()}}
+function mvForm(x){const m=MV[sMode];const ords=orders.slice().sort((a,b)=>String(b.orderDate||"").localeCompare(String(a.orderDate||"")));
+  return `<form class="mv" data-mvform="${esc(x.id)}"><fieldset><legend>${m[0]}：${esc(x.nameZh||x.model)}</legend>
+  <label>${sMode==="count"?"實際清點數量":"數量"}<input data-mvqty type="number" min="0" step="1" inputmode="numeric" required value="${sMode==="count"?esc(fmtQty(x.qty)):""}"></label>
+  <label>日期<input data-mvdate type="date" value="${todayStr()}" required></label>
+  <label>${sMode==="count"?"清點人":"經手人"}<input data-mvby value="${sMode==="count"?"陳映樺":"Annie"}"></label>
+  <label>關聯訂單<select data-mvref><option value="">—</option>${ords.map(o=>`<option value="${esc(o.id)}">${esc((o.piNo||o.id)+" · "+(o.clientShort||o.buyerName||""))}</option>`).join("")}</select></label>
+  <label class="full">備註<input data-mvnote placeholder="${sMode==="in"?"例：工廠完工入庫":sMode==="out"?"例：出貨給 Welcare":"例：月底盤點"}"></label>
+  <div class="calc" data-mvcalc>目前 ${esc(fmtQty(x.qty))} ${esc(x.unit||"台")}</div>
+  <div class="bar full" style="grid-column:1/-1;justify-content:flex-end"><button type="button" class="sm" data-mvcancel="1">取消</button><button type="submit" class="sm primary">確認${m[0]}</button></div></fieldset></form>`}
+function editStockForm(x){const v=k=>esc(x&&x[k]!=null?x[k]:"");
+  return `<form id="sEditForm"><fieldset><legend>${x?"編輯："+esc(x.nameZh||x.model):"新增庫存品項"}</legend>
+  <label>中文名稱<input data-sk="nameZh" value="${v("nameZh")}" required placeholder="例：風扇車"></label>
+  <label>英文名稱<input data-sk="nameEn" value="${v("nameEn")}" placeholder="Air Bike"></label>
+  <label class="c2">型號 / 對照<input data-sk="models" value="${v("models")}" placeholder="IV8000 / X1 / 7280"></label>
+  <label>單位<input data-sk="unit" value="${x?v("unit"):"台"}"></label>
+  <label>安全庫存<input data-sk="safety" type="number" min="0" step="1" value="${v("safety")}"></label>
+  <label>排序<input data-sk="sort" type="number" step="1" value="${v("sort")}"></label>
+  <label>存放位置<input data-sk="location" value="${v("location")}" placeholder="肯尼工廠"></label>
+  <label class="c2">對應產品主檔<select data-sk="pid"><option value="">—</option>${products.map(p=>`<option value="${esc(p.id)}" ${x&&x.pid===p.id?"selected":""}>${esc([p.model,p.partNo,p.nameZh].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>
+  ${x?"":`<label>期初數量<input data-sk="qty" type="number" min="0" step="1" value="0"></label>`}
+  <label class="full">備註<input data-sk="notes" value="${v("notes")}"></label>
+  <div class="bar" style="grid-column:1/-1;justify-content:space-between"><span>${x?`<button type="button" class="sm danger" data-sdel="${esc(x.id)}">刪除品項</button>`:""}</span><span class="bar"><button type="button" class="sm" data-secancel="1">取消</button><button type="submit" class="sm primary">儲存</button></span></div></fieldset></form>`}
+function renderStockLog(){const f=$("sLogFilter").value;const L=stockLog.filter(l=>!f||l.stockId===f).sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.at).localeCompare(String(a.at))).slice(0,60);
+  const nm=id=>{const x=stock.find(s=>s.id===id);return x?(x.nameZh||x.model):id};
+  $("sLog").innerHTML=L.length?L.map(l=>{const m=MV[l.type]||["",""," "];const ch=l.type==="count"?`= ${fmtQty(l.after)}${l.diff?` (${l.diff>0?"+":""}${fmtQty(l.diff)})`:""}`:`${m[1]}${fmtQty(l.qty)} → ${fmtQty(l.after)}`;
+    return `<div class="logrow"><span class="d">${esc(slashDate(l.date))}</span><span><strong>${esc(m[0])}</strong> ${esc(nm(l.stockId))}${l.ref?` · <span class="al">${esc(l.ref)}</span>`:""}${l.by?` · ${esc(l.by)}`:""}${l.note?`<br><span class="al">${esc(l.note)}</span>`:""}</span><span class="c ${m[2]}">${esc(ch)}</span></div>`}).join(""):`<div class="empty" style="padding:20px"><span>還沒有異動紀錄</span></div>`}
+async function saveMove(form){const id=form.dataset.mvform,x=stock.find(s=>s.id===id);if(!x||!db)return;
+  const q=num(form.querySelector("[data-mvqty]").value),date=form.querySelector("[data-mvdate]").value||todayStr();
+  if(q<0||(sMode!=="count"&&q<=0))return toast("請輸入數量");
+  const before=stockQty(x);let after=sMode==="in"?before+q:sMode==="out"?before-q:q;
+  if(after<0)return toast(`出庫數量超過目前庫存 ${fmtQty(before)}`);
+  const refId=form.querySelector("[data-mvref]").value,o=orders.find(z=>z.id===refId);
+  const log={stockId:id,type:sMode,qty:q,before,after,diff:sMode==="count"?after-before:(sMode==="in"?q:-q),date,by:form.querySelector("[data-mvby]").value.trim(),ref:o?(o.piNo||o.id):"",orderId:refId||"",note:form.querySelector("[data-mvnote]").value.trim(),at:new Date().toISOString()};
+  const patch={qty:after,lastMove:date,updatedAt:log.at};if(sMode==="count"){patch.countDate=date;patch.countBy=log.by}
+  form.querySelector('[type=submit]').disabled=true;
+  try{await db.collection("stockLog").add(log);await db.collection("stock").doc(id).update(patch);toast(`${MV[sMode][0]}完成：${x.nameZh||x.model} ${fmtQty(before)} → ${fmtQty(after)}`);sOpen=null;sMode=null;renderStock()}
+  catch(err){handleErr(err);form.querySelector('[type=submit]').disabled=false}}
+async function saveStockItem(form){if(!db)return;const d={};form.querySelectorAll("[data-sk]").forEach(el=>{let v=el.value.trim();if(["safety","sort","qty"].includes(el.dataset.sk))v=v===""?"":num(v);d[el.dataset.sk]=v});
+  if(!d.nameZh)return toast("請填中文名稱");d.updatedAt=new Date().toISOString();
+  try{if(sEditId){await db.collection("stock").doc(sEditId).update(d)}else{const id=slug(d.models||d.nameEn||d.nameZh);if(stock.find(s=>s.id===id))return toast("已有相同型號的品項");d.qty=num(d.qty);
+      await db.collection("stock").doc(id).set(d);if(d.qty)await db.collection("stockLog").add({stockId:id,type:"count",qty:d.qty,before:0,after:d.qty,diff:d.qty,date:todayStr(),by:"Annie",ref:"",orderId:"",note:"期初數量",at:d.updatedAt})}
+    toast("已儲存");sEditId=undefined;renderStock()}catch(err){handleErr(err)}}
+async function deleteStockItem(id){if(!db)return;try{await db.collection("stock").doc(id).delete();toast("已刪除品項（異動紀錄保留）");sEditId=undefined;renderStock()}catch(err){handleErr(err)}}
+async function exportStockCsv(){const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const rows=[["品項","型號","庫存","單位","安全庫存","最後盤點","清點人","位置","備註"].map(q).join(",")].concat(sortedStock().map(x=>[x.nameZh,x.models,x.qty,x.unit,x.safety,x.countDate,x.countBy,x.location,x.notes].map(q).join(",")));
+  rows.push("",["日期","類型","品項","數量","異動後","關聯訂單","經手人","備註"].map(q).join(","));
+  stockLog.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).forEach(l=>{const x=stock.find(s=>s.id===l.stockId);rows.push([l.date,(MV[l.type]||[""])[0],x?x.nameZh:l.stockId,l.type==="out"?-l.qty:l.type==="count"?l.diff:l.qty,l.after,l.ref,l.by,l.note].map(q).join(","))});
+  try{const r=await downloads.save({filename:"NuPro-庫存-"+todayStr()+".csv",data:"﻿"+rows.join("\n")});if(r&&r.status==="saved")toast("已匯出")}catch(e){}}
+$("btnStock").addEventListener("click",openStock);$("kStockTile").addEventListener("click",openStock);$("kStockTile").addEventListener("keydown",e=>{if(e.key==="Enter")openStock()});
+$("sClose").addEventListener("click",()=>{$("sscrim").hidden=true});$("sscrim").addEventListener("click",e=>{if(e.target===$("sscrim"))$("sscrim").hidden=true});
+$("sNew").addEventListener("click",()=>{sEditId=null;sOpen=null;sMode=null;renderStock();$("ssheet").scrollTop=0});
+$("sCsv").addEventListener("click",exportStockCsv);$("sLogFilter").addEventListener("change",renderStockLog);
+$("ssheet").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const card=b.closest("[data-sid]");
+  if(b.dataset.smv&&card){sOpen=card.dataset.sid;sMode=b.dataset.smv;sEditId=undefined;renderStock()}
+  else if(b.dataset.sedit&&card){sEditId=card.dataset.sid;sOpen=null;sMode=null;renderStock();$("ssheet").scrollTop=0}
+  else if(b.dataset.mvcancel){sOpen=null;sMode=null;renderStock()}
+  else if(b.dataset.secancel){sEditId=undefined;renderStock()}
+  else if(b.dataset.sdel){const sp=document.createElement("span");sp.className="confirm";sp.innerHTML=`確定刪除此品項？<button type="button" class="danger sm" data-sdelyes="${esc(b.dataset.sdel)}">刪除</button><button type="button" class="sm" data-secancel="1">取消</button>`;b.replaceWith(sp)}
+  else if(b.dataset.sdelyes)deleteStockItem(b.dataset.sdelyes)});
+$("ssheet").addEventListener("input",e=>{const f=e.target.closest("[data-mvform]");if(!f||!e.target.matches("[data-mvqty]"))return;const x=stock.find(s=>s.id===f.dataset.mvform);if(!x)return;
+  const q=num(e.target.value),b=stockQty(x),a=sMode==="in"?b+q:sMode==="out"?b-q:q;f.querySelector("[data-mvcalc]").textContent=`目前 ${fmtQty(b)} → 異動後 ${fmtQty(a)} ${x.unit||"台"}${sMode==="count"&&a!==b?`（差異 ${a-b>0?"+":""}${fmtQty(a-b)}）`:""}${a<0?"　⚠ 不足":""}`});
+$("ssheet").addEventListener("submit",e=>{e.preventDefault();if(e.target.dataset.mvform)saveMove(e.target);else if(e.target.id==="sEditForm")saveStockItem(e.target)});
+
+/* ---------- csv ---------- */
+async function exportCsv(){const cols=[["piNo","P/I No."],["orderType","類型"],["buyerName","客戶"],["country","國家"],["poNo","P/O No."],["_items","品項"],["currency","幣別"],["_amt","金額"],["orderDate","PI 日期"],["cust","客戶訂單"],["fact","工廠下單"],["factDate","下單工廠日"],["factDue","工廠交期"],["_cost","工廠成本 NT$"],["pay","貨款"],["received","已收"],["ship","出貨"],["etd","ETD"],["shipDate","出貨日"],["bl","B/L/追蹤號"],["notes","備註"]];
+  const cell=(k,o)=>{let v=k==="_items"?itemsSummary(o):k==="_amt"?amountOf(o):k==="_cost"?totals(o).cost:k==="orderType"?(o.orderType==="parts"?"零件":"整機"):(o[k]??"");if(STAGES[k])v=lab(k,v);return '"'+String(v).replace(/"/g,'""')+'"'};
+  const csv="﻿"+cols.map(c=>c[1]).join(",")+"\n"+orders.map(o=>cols.map(c=>cell(c[0],o)).join(",")).join("\n");
+  try{const r=await downloads.save({filename:"NuPro-orders-"+todayStr()+".csv",data:csv});if(r&&r.status==="saved")toast("已匯出")}catch(e){if(e&&e.code==="unavailable")$("btnExport").hidden=true}}
+
+/* ---------- events ---------- */
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(b){filter=b.dataset.f;renderList()}});
+$("q").addEventListener("input",e=>{query=e.target.value;renderList()});
+$("list").addEventListener("change",e=>{const s=e.target.closest("select[data-stage]");if(s)quickSet(s.dataset.id,s.dataset.stage,s.value)});
+$("list").addEventListener("click",e=>{const w=e.target.closest("[data-open]");if(w)openSheet(w.dataset.open)});
+$("list").addEventListener("keydown",e=>{if(e.key==="Enter"){const w=e.target.closest("[data-open]");if(w)openSheet(w.dataset.open)}});
+$("btnNew").addEventListener("click",()=>openSheet());
+$("btnClose").addEventListener("click",()=>closeSheet());$("btnCancel").addEventListener("click",()=>closeSheet());
+$("scrim").addEventListener("click",e=>{if(e.target===$("scrim"))closeSheet()});
+document.addEventListener("keydown",e=>{if(!$("lb").hidden){if(e.key==="Escape")$("lb").hidden=true;else if(e.key==="ArrowRight")$("lbNext").click();else if(e.key==="ArrowLeft")$("lbPrev").click();return}if(e.key!=="Escape")return;if(!$("sscrim").hidden)$("sscrim").hidden=true;else if(!$("mscrim").hidden)$("mscrim").hidden=true;else if(!$("scrim").hidden)closeSheet()});
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)selectTab(b.dataset.tab)});
+$("sheet").addEventListener("submit",save);
+$("sheet").addEventListener("input",onField);$("sheet").addEventListener("change",onField);
+function onField(e){const el=e.target;if(!draft)return;
+  if(el.dataset.k){const k=el.dataset.k,prev=draft[k];draft[k]=el.value;markDirty();
+    if(k==="orderType"&&e.type==="change"){const other=CONTACTS[el.value==="parts"?"machine":"parts"];if(!draft.contactZh||draft.contactZh===other.zh){Object.assign(draft,contactFor(el.value));["contactZh","contactShort","contactEn"].forEach(x=>$("f_"+x).value=draft[x])}}
+    if(k==="market"&&e.type==="change"){setDomClass();if(el.value==="domestic"){if(draft.currency!=="TWD"){draft.currency="TWD";$("f_currency").value="TWD"}
+        if(!draft.tradeTerm||/^EXW Taichung/i.test(draft.tradeTerm)){draft.tradeTerm="台中工廠自取";$("f_tradeTerm").value=draft.tradeTerm}
+        if(!draft.category){draft.category="健身器材 FITNESS EQUIPMENT";$("f_category").value=draft.category}}}
+    if(k==="piNo"&&(!draft.markHead||draft.markHead==="P.O. "+prev)){draft.markHead=el.value?"P.O. "+el.value:"";$("f_markHead").value=draft.markHead}
+    refreshCalcs();return}
+  if(el.dataset.ik!=null){const it=draft.items[+el.dataset.i];if(!it)return;it[el.dataset.ik]=el.value;markDirty();if(el.dataset.ik==="kind"&&e.type==="change")renderItems();refreshCalcs();return}
+  if(el.dataset.pk!=null){const p=draft.packages[+el.dataset.p];if(!p)return;p[el.dataset.pk]=el.value;markDirty();if(el.dataset.pk==="kind"&&e.type==="change")renderPkgs();refreshCalcs();return}
+  if(el.id==="custPick"&&e.type==="change"&&el.value){const c=customers.find(x=>x.id===el.value);if(c)applyCustomer(c)}
+  if(el.id==="prodPick"&&e.type==="change"&&el.value){const p=products.find(x=>x.id===el.value);if(p){draft.items.push(itemFromProduct(p));markDirty();renderItems();refreshCalcs();toast("已加入："+(p.model||p.desc))}el.value=""}}
+$("sheet").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!draft)return;const i=+b.dataset.i;
+  switch(b.dataset.act){case "delitem":draft.items.splice(i,1);markDirty();renderItems();refreshCalcs();return;
+    case "up":if(i>0){[draft.items[i-1],draft.items[i]]=[draft.items[i],draft.items[i-1]];markDirty();renderItems();refreshCalcs()}return;
+    case "saveprod":saveItemAsProduct(i);return;case "delpkg":draft.packages.splice(i,1);markDirty();renderPkgs();refreshCalcs();return}
+  if(b.dataset.def){const k=b.dataset.def,f={piRemarks:isDomestic(draft)?defaultDomRemarks:defaultPiRemarks,factoryRemarks:defaultFactoryRemarks,bookingNotes:defaultBookingNotes}[k];draft[k]=f(draft);$("f_"+k).value=draft[k];markDirty();return}
+  if(b.dataset.doc){runDoc(b.dataset.doc,b.dataset.out);return}
+  switch(b.id){case "btnAddItem":draft.items.push(blankItem("goods"));break;case "btnAddCharge":draft.items.push(blankItem("charge"));break;
+    case "btnAddPlt":draft.packages.push({kind:"PLT",count:1,l:"",w:"",h:"",weight:"",cno:"",desc:""});markDirty();renderPkgs();refreshCalcs();return;
+    case "btnAddCtn":draft.packages.push({kind:"CTN",count:1,l:"",w:"",h:"",weight:"",cno:"",desc:""});markDirty();renderPkgs();refreshCalcs();return;
+    case "btnAutoPallet":autoPallet();return;case "btnSaveCust":saveCustomer();return;
+    case "btnContactReset":Object.assign(draft,contactFor(draft.orderType));["contactZh","contactShort","contactEn"].forEach(x=>$("f_"+x).value=draft[x]);markDirty();return;
+    case "btnDel":$("delZone").innerHTML=`<span class="confirm">確定刪除這筆訂單？<button type="button" class="danger sm" id="btnDelYes">刪除</button><button type="button" class="sm" id="btnDelNo">保留</button></span>`;return;
+    case "btnDelYes":del();return;case "btnDelNo":case "btnKeep":resetFoot();return;case "btnDiscard":closeSheet(true);return;default:return}
+  markDirty();renderItems();refreshCalcs()});
+$("btnProducts").addEventListener("click",()=>openMaster("products"));$("btnCustomers").addEventListener("click",()=>openMaster("customers"));
+$("mClose").addEventListener("click",()=>$("mscrim").hidden=true);$("mscrim").addEventListener("click",e=>{if(e.target===$("mscrim"))$("mscrim").hidden=true});
+$("mNew").addEventListener("click",()=>mEdit(null));$("mq").addEventListener("input",renderMList);
+$("mList").addEventListener("click",e=>{const r=e.target.closest("[data-mid]");if(r)mEdit(r.dataset.mid)});
+$("mList").addEventListener("keydown",e=>{if(e.key==="Enter"){const r=e.target.closest("[data-mid]");if(r)mEdit(r.dataset.mid)}});
+$("msheet").addEventListener("input",e=>{const k=e.target.dataset.mk;if(k&&mDraft)mDraft[k]=e.target.value});
+$("msheet").addEventListener("change",e=>{const k=e.target.dataset.mk;if(k&&mDraft)mDraft[k]=e.target.value});
+$("msheet").addEventListener("submit",mSave);
+$("mDelZone").addEventListener("click",e=>{if(e.target.id==="mDel")$("mDelZone").innerHTML=`<span class="confirm">確定刪除？<button type="button" class="danger sm" id="mDelYes">刪除</button><button type="button" class="sm" id="mDelNo">保留</button></span>`;
+  else if(e.target.id==="mDelYes")mDelete();else if(e.target.id==="mDelNo")mEdit(mId)});
+$("btnExport").addEventListener("click",exportCsv);
+window.addEventListener("resize",()=>{if(!$("preview").hidden){const pv=$("preview"),sc=Math.min(1,(pv.clientWidth-26)/794);pv.querySelectorAll(".pvwrap").forEach(w=>{const el=w.firstElementChild;el.style.transform=`scale(${sc})`;w.style.width=794*sc+"px";w.style.height=el.offsetHeight*sc+"px"})}});
+
+/* ---------- attachments ---------- */
+const KIND_ORDER=["出貨照片","付款截圖","工廠照片","文件","其他"];
+let lbList=[],lbIdx=0,filesBusy=false;
+function blobUrl(id){return gBlobUrl(id)}
+function renderFiles(){if(!draft)return;const att=draft.attachments||[];$("tabFiles").textContent=att.length?`附件 (${att.length})`:"附件";
+  const canUp=!!assets&&canWrite&&!!editingId;$("upBar").hidden=!canUp;
+  $("filesHint").textContent=!editingId?"請先儲存這筆訂單，再上傳附件。":!assets||!canWrite?"你目前無法上傳附件（需要編輯權限）。":"出貨照片、付款截圖、工廠照片或其他文件（圖片或 PDF）。上傳後立即存檔，手機可以直接拍照上傳。";
+  if(!att.length){$("filesBox").innerHTML=`<div class="empty"><strong>還沒有附件</strong><span>${canUp?"選擇類別後按「＋ 上傳檔案」。":"上傳的照片和截圖會顯示在這裡。"}</span></div>`;return}
+  const kinds=[...KIND_ORDER,...new Set(att.map(a=>a.kind).filter(k=>!KIND_ORDER.includes(k)))];
+  $("filesBox").innerHTML=kinds.map(k=>{const list=att.filter(a=>(a.kind||"其他")===k);if(!list.length)return "";
+    return `<div class="fgroup"><h3>${esc(k)}（${list.length}）</h3><div class="fgrid">${list.map(a=>{const img=/^image\//.test(a.type||"");
+      return `<div class="fcard"><button type="button" class="fthumb" data-fopen="${esc(a.id)}" aria-label="開啟 ${esc(a.name||"")}">${img?`<img data-blob="${esc(a.id)}" src="${blobUrl(a.id)}" alt="${esc(a.name||k)}" loading="lazy">`:`<span class="pdf">PDF</span>`}</button>
+        <div class="fmeta"><span class="fn" title="${esc(a.name||"")}">${esc(a.name||"(未命名)")}</span><span>${esc((a.at||"").slice(0,10))}${a.size?" · "+(a.size>1048576?(a.size/1048576).toFixed(1)+" MB":Math.round(a.size/1024)+" KB"):""}</span>
+        <span class="bar">${downloads?`<button type="button" class="sm" data-fdl="${esc(a.id)}">下載</button>`:""}${assets&&canWrite?`<button type="button" class="sm danger" data-fdel="${esc(a.id)}">刪除</button>`:""}</span></div></div>`}).join("")}</div></div>`}).join("")}
+async function shrinkImage(file){if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size<1.2*1048576)return file;
+  try{const bmp=await createImageBitmap(file);const max=2200,sc=Math.min(1,max/Math.max(bmp.width,bmp.height));
+    const cv=document.createElement("canvas");cv.width=Math.round(bmp.width*sc);cv.height=Math.round(bmp.height*sc);cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);
+    const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",0.85));return b&&b.size<file.size?new File([b],file.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"}):file}catch(e){return file}}
+async function persistAttachments(){if(!editingId||!db)return;await db.collection("orders").doc(editingId).update({attachments:draft.attachments,updatedAt:new Date().toISOString()})}
+async function uploadFiles(files){if(!assets||!editingId||filesBusy)return;filesBusy=true;const kind=$("upKind").value;let ok=0,fail=[];
+  for(const f0 of files){toast(`正在上傳 ${ok+fail.length+1}/${files.length}…`,30000);
+    try{if(!/^image\/(jpeg|png|gif|webp)$|^application\/pdf$/.test(f0.type)){fail.push(f0.name+"（格式不支援，請用 JPG、PNG 或 PDF）");continue}
+      const f=await shrinkImage(f0);const res=await assets.upload(f);
+      draft.attachments.push({id:res.id,name:f0.name,type:res.contentType,size:res.sizeBytes,kind,at:new Date().toISOString()});ok++;
+      try{await persistAttachments()}catch(e){handleErr(e)}renderFiles()}
+    catch(e){const c=e&&e.code;fail.push(f0.name+(c==="too_large"?"（檔案超過 20 MB）":c==="quota_or_state"?"（儲存空間已滿）":c==="rate_limited"?"（上傳太頻繁，請稍後再試）":""))}}
+  filesBusy=false;$("upFile").value="";renderList();toast(fail.length?`上傳 ${ok} 個，失敗：${fail.join("、")}`:`已上傳 ${ok} 個檔案`,fail.length?6000:2400)}
+async function deleteFile(id){const i=draft.attachments.findIndex(a=>a.id===id);if(i<0)return;
+  try{await assets.delete(id)}catch(e){if(!(e&&e.code==="invalid_request")){toast("刪除失敗，請稍後再試");return}}
+  draft.attachments.splice(i,1);try{await persistAttachments()}catch(e){handleErr(e)}renderFiles();renderList();toast("已刪除附件")}
+async function downloadFile(id){const a=draft.attachments.find(x=>x.id===id);if(!a||!downloads)return;
+  try{const b=await gGetBlob(id);await downloads.save({filename:a.name||id,data:b})}catch(e){if(!(e&&(e.code==="declined"||e.code==="cancelled")))toast("無法下載，請改用「開啟」後長按儲存")}}
+function openFile(id){const att=draft.attachments,a=att.find(x=>x.id===id);if(!a)return;
+  if(!/^image\//.test(a.type||"")){toast("正在開啟…");gGetBlob(id).then(b=>gDownload(a.name||id,b)).catch(()=>toast("無法開啟附件"));return}
+  lbList=att.filter(x=>/^image\//.test(x.type||""));lbIdx=lbList.findIndex(x=>x.id===id);showLb()}
+function showLb(){const a=lbList[lbIdx];if(!a)return;$("lbImg").dataset.blob=a.id;$("lbImg").src=blobUrl(a.id);$("lbImg").alt=a.name||"";$("lbCap").textContent=`${a.kind||""} · ${a.name||""}（${lbIdx+1}/${lbList.length}）`;
+  $("lbPrev").disabled=lbIdx<=0;$("lbNext").disabled=lbIdx>=lbList.length-1;$("lb").hidden=false}
+$("upFile").addEventListener("change",e=>{const fs=[...e.target.files];if(fs.length)uploadFiles(fs)});
+$("filesBox").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.fopen)openFile(b.dataset.fopen);
+  else if(b.dataset.fdl)downloadFile(b.dataset.fdl);
+  else if(b.dataset.fdel){const sp=document.createElement("span");sp.className="confirm";sp.innerHTML=`確定刪除？<button type="button" class="danger sm" data-fyes="${esc(b.dataset.fdel)}">刪除</button><button type="button" class="sm" data-fno="1">保留</button>`;b.replaceWith(sp)}
+  else if(b.dataset.fyes)deleteFile(b.dataset.fyes);else if(b.dataset.fno)renderFiles()});
+$("lbClose").addEventListener("click",()=>{$("lb").hidden=true});
+$("lbPrev").addEventListener("click",()=>{if(lbIdx>0){lbIdx--;showLb()}});$("lbNext").addEventListener("click",()=>{if(lbIdx<lbList.length-1){lbIdx++;showLb()}});
+$("lb").addEventListener("click",e=>{if(e.target.id==="lb"||e.target.classList.contains("lb-img"))$("lb").hidden=true});
+
+/* ---------- boot ---------- */
+(async function(){renderChips();
+  if(!window.claude||!window.claude.use){$("list").innerHTML=`<div class="empty"><strong>無法連線到訂單資料</strong><span>請重新整理頁面。</span></div>`;["btnNew","btnProducts","btnCustomers","btnStock"].forEach(i=>$(i).hidden=true);return}
+  const [d,u,dl,as]=await Promise.all([claude.use("db"),claude.use("user"),claude.use("downloads"),claude.use("assets")]);db=d;downloads=dl;assets=as;if(dl){$("btnExport").hidden=false;$("sCsv").hidden=false}
+  if(!db){$("list").innerHTML=`<div class="empty"><strong>無法讀取訂單資料</strong><span>請登入後重新開啟此頁。</span></div>`;["btnNew","btnProducts","btnCustomers"].forEach(i=>$(i).hidden=true);return}
+  if(u){const w=await u.can("data.write");if(w===false){canWrite=false;$("btnNew").hidden=true;$("statusLine").textContent="你目前只有檢視權限。"}}
+  const fail=()=>{$("list").innerHTML=`<div class="empty"><strong>資料暫時無法載入</strong><span>請重新整理頁面。</span></div>`};
+  db.collection("orders").onSnapshot(s=>{orders=s.docs.map(x=>Object.assign({id:x.id},x.data()));renderList();if(editingId&&!orders.find(o=>o.id===editingId)&&!$("scrim").hidden)closeSheet(true)},fail);
+  db.collection("products").onSnapshot(s=>{products=s.docs.map(x=>Object.assign({id:x.id},x.data()));if(draft)renderProdPick();if(mKind==="products"&&!$("mscrim").hidden)renderMList()},()=>{});
+  db.collection("customers").onSnapshot(s=>{customers=s.docs.map(x=>Object.assign({id:x.id},x.data()));if(draft)renderCustPick();if(mKind==="customers"&&!$("mscrim").hidden)renderMList()},()=>{});
+  db.collection("stock").onSnapshot(s=>{stock=s.docs.map(x=>Object.assign({id:x.id},x.data()));renderStockKpi();if(!(sOpen&&sMode)&&sEditId===undefined)renderStock();else{renderStockLog()}},()=>{});
+  db.collection("stockLog").onSnapshot(s=>{stockLog=s.docs.map(x=>Object.assign({id:x.id},x.data()));renderStockLog()},()=>{});
+})();
+
+</script>
+
+</body></html>
