@@ -579,9 +579,10 @@ function openDay(k){openKey=k;selKey=k;setTimeout(syncDayBg,0);const d=fromKey(k
   $("shTitle").textContent=`${d.getMonth()+1}月${d.getDate()}日 星期${WD[(d.getDay()+6)%7]}`;
   $("shSub").textContent=[l?`農曆${l.mName}${l.dName}`:"",fs,tm].filter(Boolean).join(" · ");
   addCatSel=filter!=="all"?filter:(addCatSel&&root.cats.some(c=>c.id===addCatSel)?addCatSel:root.cats[0].id);
-  renderItems();$("sheet").classList.add("on");$("veil").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
+  if($("qList").contains(document.activeElement))document.activeElement.blur();lastRow=null;
+  renderItems();renderQuick();$("sheet").classList.add("on");$("veil").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
   const nr=document.querySelector("#qList .qr.new input[type=text]");try{nr.focus({preventScroll:true})}catch(e){}}
-function closeDay(){flushQuick();openKey=null;$("sheet").classList.remove("on");$("veil").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");render()}
+function closeDay(){flushQuick();if($("sheet").contains(document.activeElement))document.activeElement.blur();openKey=null;$("sheet").classList.remove("on");$("veil").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");render()}
 const quickCat=()=>filter!=="all"?filter:addCatSel;
 function renderItems(){const all=root.days[openKey]||[];const list=all.map((it,i)=>({it,i})).filter(x=>show(x.it));
   const qc=quickCat();$("qCat").innerHTML=catOptions(qc);$("qCat").style.display=filter==="all"?"":"none";
