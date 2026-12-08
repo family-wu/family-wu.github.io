@@ -466,7 +466,7 @@ const catId=x=>(x&&root.cats.some(c=>c.id===x))?x:root.cats[0].id;
 const safeColor=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:"#999999";
 const show=x=>filter==="all"||catId(x.cat)===filter;
 
-const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+const b64=u=>{u=new Uint8Array(u);let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const hex=u=>[...new Uint8Array(u)].map(x=>x.toString(16).padStart(2,"0")).join("");
 async function derive(pw,salt){const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);
@@ -488,7 +488,7 @@ function setStatus(t){$("status").textContent=t;const st=$("setStatus");if(st)st
 const hm=d=>String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
 function synced(){lastSync=Date.now();setStatus("已同步 "+hm(new Date())+(hello&&hello.storage==="pcloud"?" · pCloud":" · 雲端硬碟"))}
 
-function b64big(u){let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
+function b64big(u){return b64(u)}
 async function encBytes(u8){const iv=crypto.getRandomValues(new Uint8Array(12));
   const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await aesKey(cred),u8));return JSON.stringify({iv:b64(iv),ct:b64big(ct)})}
 async function decBytes(s){const o=JSON.parse(s);return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(o.iv)},await aesKey(cred),unb64(o.ct)))}
