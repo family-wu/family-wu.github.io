@@ -452,6 +452,7 @@ function normalize(d){
   if(d.v!==2)d={v:2,days:d,notes:[],cats:DEFAULT_CATS.slice()};
   d.days=d.days&&typeof d.days==="object"?d.days:{};
   d.dayBg=d.dayBg&&typeof d.dayBg==="object"?d.dayBg:{};
+  for(const k of Object.keys(d.dayBg)){const v=d.dayBg[k];if(typeof v==="string")d.dayBg[k]=v?{annie:v}:{};else if(!v||typeof v!=="object"||!Object.keys(v).length)delete d.dayBg[k]}
   d.notes=Array.isArray(d.notes)?d.notes.filter(n=>n&&typeof n.id==="string"):[];
   d.cats=Array.isArray(d.cats)&&d.cats.length?d.cats.filter(c=>c&&typeof c.id==="string"):DEFAULT_CATS.slice();
   for(const k of Object.keys(d.days)){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!Array.isArray(d.days[k]))delete d.days[k];
@@ -544,7 +545,7 @@ function render(){
       const list=(root.days[k]||[]).filter(show);
       const items=list.map((it,j)=>{const hit=!q||it.t.toLowerCase().includes(q);
         return`<li class="chip-i c-${esc(it.c||"w")}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}${it.d?" done":""}${hit?"":" dim"}${many?" cl":""}" style="--cat:${safeColor(catOf(it.cat).color)}"><span class="no">${j+1}. </span>${it.rem&&!it.d?'<span class="rb" aria-label="秘書查得到">🔔</span>':""}${esc(it.t)}</li>`}).join("");
-      h+=`<div class="day${d.getMonth()!==m?" out":""}${k===tk?" today":""}${k===selKey?" sel":""}${/^[yknsve]$/.test((root.dayBg||{})[k]||"")?" dbg bg-"+root.dayBg[k]:""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
+      h+=`<div class="day${d.getMonth()!==m?" out":""}${k===tk?" today":""}${k===selKey?" sel":""}${dbgOf(k)?" dbg bg-"+dbgOf(k):""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
         <div class="dn"><b class="dnum">${d.getDate()}</b>${sub}</div>${items?`<ol>${items}</ol>`:""}</div>`}}
   $("grid").innerHTML=h;
   if(q){let n=0;for(const k in root.days)for(const it of root.days[k])if(show(it)&&it.t.toLowerCase().includes(q))n++;
@@ -627,7 +628,7 @@ $("qList").addEventListener("keydown",e=>{if(e.target.type!=="text"||e.isComposi
   if(e.key==="ArrowDown"||e.key==="ArrowUp"){const t=rows[pos+(e.key==="ArrowDown"?1:-1)];if(t){e.preventDefault();t.querySelector("input[type=text]").focus()}}});
 $("qList").addEventListener("focusout",e=>{if(e.target.type!=="text")return;setTimeout(()=>{if(!$("qList").contains(document.activeElement)){const before=JSON.stringify(root.days[openKey]||[]);flushQuick();
   if(JSON.stringify(root.days[openKey]||[])!==before)renderQuick()}},0)});
-$("qCat").addEventListener("change",e=>{flushQuick();addCatSel=e.target.value;renderQuick("new");renderItemsListOnly()});
+$("qCat").addEventListener("change",e=>{flushQuick();addCatSel=e.target.value;renderQuick("new");renderItemsListOnly();syncDayBg()});
 /* 顏色：套用到游標所在的那一行；停在新行時，就是下一筆的顏色 */
 const BGS=[["","無"],["y","黃"],["k","粉"],["n","綠"],["s","藍"],["v","紫"],["e","灰"]];
 $("palette2").insertAdjacentHTML("beforeend",BGS.map(([b,n])=>`<button class="sw${b?" bg-"+b:""}" data-bg="${b}" style="${b?"background:var(--bgc)":""}" aria-label="${n}底色" aria-pressed="${b===""}">${b?"":"無"}</button>`).join(""));
@@ -640,9 +641,13 @@ $("palette2").addEventListener("click",e=>{const b=e.target.closest("[data-bg]")
 $("palette").addEventListener("pointerdown",e=>{if(e.target.closest("[data-c]"))e.preventDefault()});
 $("palette3").insertAdjacentHTML("beforeend",BGS.map(([b,n])=>`<button class="sw${b?" bg-"+b:""}" data-dbg="${b}" style="${b?"background:var(--bgc)":""}" aria-label="整天${n}底色" aria-pressed="${b===""}">${b?"":"無"}</button>`).join(""));
 $("palette3").addEventListener("pointerdown",e=>{if(e.target.closest("[data-dbg]"))e.preventDefault()});
-function syncDayBg(){const v=(root.dayBg||{})[openKey]||"";for(const x of $("palette3").querySelectorAll("[data-dbg]"))x.setAttribute("aria-pressed",x.dataset.dbg===v)}
+function dbgOf(k,cat){const o=(root.dayBg||{})[k];if(!o||typeof o!=="object")return"";let v="";
+  if(cat)v=o[cat]||"";else if(filter!=="all")v=o[filter]||"";else for(const c of root.cats){if(o[c.id]){v=o[c.id];break}}
+  return/^[yknsve]$/.test(v)?v:""}
+function bookOf(){return quickCat()||(root.cats[0]&&root.cats[0].id)||"annie"}
+function syncDayBg(){const v=dbgOf(openKey,bookOf());for(const x of $("palette3").querySelectorAll("[data-dbg]"))x.setAttribute("aria-pressed",x.dataset.dbg===v)}
 $("palette3").addEventListener("click",e=>{const b=e.target.closest("[data-dbg]");if(!b||!openKey)return;const v=b.dataset.dbg;root.dayBg=root.dayBg||{};
-  if(v)root.dayBg[openKey]=v;else delete root.dayBg[openKey];persist("b:"+openKey);render();syncDayBg()});
+  const bk=bookOf(),o={...(root.dayBg[openKey]||{})};if(v)o[bk]=v;else delete o[bk];if(Object.keys(o).length)root.dayBg[openKey]=o;else delete root.dayBg[openKey];persist("b:"+openKey);render();syncDayBg()});
 function mutate(fn){const k=openKey;const list=(root.days[k]||[]).slice();fn(list);if(list.length)root.days[k]=list;else delete root.days[k];persist("d:"+k);renderItems();render()}
 $("palette").insertAdjacentHTML("beforeend",COLORS.map(([c,n])=>`<button class="dot ${c}" data-c="${c}" aria-label="${n}色" aria-pressed="${c==="w"}"></button>`).join(""));
 $("palette").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;const c=b.dataset.c,k=openKey;
