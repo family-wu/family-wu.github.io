@@ -62,7 +62,7 @@ button{cursor:pointer}
   <h1 id="title">日曆清單</h1>
   <button class="mtitle" id="mTitle" aria-label="選擇月份"><span id="mTitleTxt"></span> ▾</button>
   <input type="month" id="mPick" aria-label="選擇月份" class="mpick">
-  <span class="cloud" id="cloud" title="同步狀態" aria-hidden="true">●</span>
+  <span class="cloud" id="cloud" title="同步狀態" role="button" tabindex="0" aria-label="同步狀態">●</span>
   <div class="seg" role="group" aria-label="切換畫面">
     <button id="vCal" aria-pressed="true">月曆</button><button id="vNotes" aria-pressed="false">記事本</button>
   </div>
@@ -503,7 +503,7 @@ async function save(){if(saving){clearTimeout(saveTimer);saveTimer=setTimeout(sa
   try{for(let tries=0;tries<4;tries++){
       try{const r=await api("save",{base:version,blob:await enc(root)});version=r.version;for(const [k,g] of sending)if((editGen.get(k)||0)===g)dirty.delete(k);okSave=true;synced();syncRem();break}
       catch(e){if(e.message!=="conflict")throw e;root=mergeLocal(await dec(e.data.blob));version=e.data.version;refresh(true)}}}
-  catch(e){setStatus(e.message==="wrong_password"?"密碼已變更，請重新登入":"暫時沒網路，恢復後會自動存")}
+  catch(e){console.error("save",e);setStatus(e.message==="wrong_password"?"密碼已變更，請重新登入":(e instanceof TypeError&&/fetch|network|load/i.test(e.message))?"暫時沒網路，恢復後會自動存":"儲存失敗："+String(e.message||e).slice(0,60))}
   finally{saving=false;cacheLocal();if(dirty.size){clearTimeout(saveTimer);saveTimer=setTimeout(save,okSave?700:8000)}}}
 async function pull(){const r=await api("load");root=mergeLocal(await dec(r.blob));version=r.version;if(typeof r.remHash==="string")remHash=r.remHash;refresh(true);synced();cacheLocal();if(dirty.size)save();else syncRem()}
 async function tick(){if(!cred||document.hidden||saving)return;
@@ -782,6 +782,7 @@ $("catDone").addEventListener("click",()=>$("catModal").classList.remove("on"));
 
 /* ---------- 共用 ---------- */
 let toastTimer,toastUndo=null;
+document.addEventListener("click",e=>{if(e.target.id==="cloud")toast($("status").textContent)});
 function toast(msg,undo){$("toastMsg").textContent=msg;toastUndo=undo;$("toastBtn").style.display=undo?"":"none";$("toast").classList.add("on");
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$("toast").classList.remove("on");toastUndo=null},7000)}
 $("toastBtn").addEventListener("click",()=>{if(toastUndo)toastUndo();toastUndo=null;$("toast").classList.remove("on")});
