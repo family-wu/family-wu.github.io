@@ -250,6 +250,7 @@ button{cursor:pointer}
 .viewer img{max-width:100%;max-height:calc(100vh - 110px);border-radius:8px}
 .viewer .vb{display:flex;gap:10px}
 </style>
+<div id="errBar" hidden style="position:fixed;left:8px;right:8px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;background:#fde2e0;color:#a3221b;border-radius:10px;padding:8px 12px;font-size:13px;word-break:break-all" onclick="this.hidden=true"></div>
 <div class="veil" id="veil"></div>
 <aside class="sheet" id="sheet" aria-hidden="true" aria-labelledby="shTitle">
   <div class="sh-h"><button class="back-btn" id="back" aria-label="返回月曆">‹</button><div style="flex:1;min-width:0"><h2 id="shTitle"></h2><p id="shSub"></p></div>
@@ -291,6 +292,7 @@ button{cursor:pointer}
 <div class="modal" id="setModal"><div class="mbox" role="dialog" aria-labelledby="setH">
   <h2 id="setH">設定</h2>
   <p id="setStatus" style="color:var(--mute);margin:0 0 14px;font-size:14px"></p>
+  <p id="lastErr" style="color:var(--r);margin:0 0 14px;font-size:13px"></p>
   <div style="display:flex;flex-direction:column;gap:10px">
     <button class="btn" id="sCats">編輯行事曆分類</button>
     <button class="btn" id="sPcloud" style="display:none">連接 pCloud</button>
@@ -479,6 +481,8 @@ async function dec(blob){if(!blob)return{};const o=JSON.parse(blob);
   const d=JSON.parse(new TextDecoder().decode(pt));return d&&typeof d==="object"?d:{}}
 async function api(fn,extra){const r=await fetch(API,{method:"POST",body:JSON.stringify({fn,auth:cred&&cred.auth,...extra})});
   const j=await r.json();if(!j.ok){const e=new Error(j.error||"error");e.data=j.data;e.detail=j.detail;throw e}return j.data}
+function noteErr(m){const t=hm(new Date())+" "+String(m).slice(0,160);try{localStorage.setItem("annie-cal-lasterr",t)}catch(_){}const b=$("errBar");if(b){b.textContent="⚠️ "+t;b.hidden=false}const le=$("lastErr");if(le)le.textContent="最近錯誤："+t}
+setTimeout(()=>{try{const t=localStorage.getItem("annie-cal-lasterr");if(t&&$("lastErr"))$("lastErr").textContent="最近錯誤："+t}catch(_){}},0);
 function setStatus(t){$("status").textContent=t;const st=$("setStatus");if(st)st.textContent=t;const c=$("cloud");
   if(c){c.className="cloud"+(/沒網路|失敗|變更/.test(t)?" off":/中…|中$/.test(t)?" busy":"");c.title=t}}
 const hm=d=>String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
@@ -500,15 +504,15 @@ async function cacheLocal(){if(store.get(CK))store.set(DK,JSON.stringify({versio
 function persist(k){dirty.add(k);editGen.set(k,(editGen.get(k)||0)+1);cacheLocal();clearTimeout(saveTimer);setStatus("儲存中…");saveTimer=setTimeout(save,700)}
 async function save(){if(saving){clearTimeout(saveTimer);saveTimer=setTimeout(save,500);return}
   if(!dirty.size)return;saving=true;let okSave=false;const sending=new Map([...dirty].map(k=>[k,editGen.get(k)||0]));
-  try{for(let tries=0;tries<4;tries++){
-      try{const r=await api("save",{base:version,blob:await enc(root)});version=r.version;for(const [k,g] of sending)if((editGen.get(k)||0)===g)dirty.delete(k);okSave=true;synced();syncRem();break}
-      catch(e){if(e.message!=="conflict")throw e;root=mergeLocal(await dec(e.data.blob));version=e.data.version;refresh(true)}}}
-  catch(e){console.error("save",e);setStatus(e.message==="wrong_password"?"密碼已變更，請重新登入":(e instanceof TypeError&&/fetch|network|load/i.test(e.message))?"暫時沒網路，恢復後會自動存":"儲存失敗："+String(e.message||e).slice(0,60))}
+  let stage="enc";try{for(let tries=0;tries<4;tries++){
+      try{stage="enc";const b=await enc(root);stage="api";const r=await api("save",{base:version,blob:b});stage="done";version=r.version;for(const [k,g] of sending)if((editGen.get(k)||0)===g)dirty.delete(k);okSave=true;synced();syncRem();break}
+      catch(e){if(e.message!=="conflict")throw e;stage="merge";root=mergeLocal(await dec(e.data.blob));stage="render";version=e.data.version;refresh(true)}}}
+  catch(e){console.error("save",e);noteErr("存檔 "+stage+"："+(e&&e.name||"")+" "+(e&&e.message||e));setStatus(e.message==="wrong_password"?"密碼已變更，請重新登入":(e instanceof TypeError&&/fetch|network|load/i.test(e.message))?"暫時沒網路，恢復後會自動存":"儲存失敗："+String(e.message||e).slice(0,60))}
   finally{saving=false;cacheLocal();if(dirty.size){clearTimeout(saveTimer);saveTimer=setTimeout(save,okSave?700:8000)}}}
-async function pull(){const r=await api("load");root=mergeLocal(await dec(r.blob));version=r.version;if(typeof r.remHash==="string")remHash=r.remHash;refresh(true);synced();cacheLocal();if(dirty.size)save();else syncRem()}
+async function pull(){const r=await api("load");let rb;try{rb=await dec(r.blob)}catch(e){noteErr("讀取解密 "+(e&&e.name||"")+" "+(e&&e.message||e)+" len="+(r.blob||"").length);throw e}root=mergeLocal(rb);version=r.version;if(typeof r.remHash==="string")remHash=r.remHash;refresh(true);synced();cacheLocal();if(dirty.size)save();else syncRem()}
 async function tick(){if(!cred||document.hidden||saving)return;
   try{const r=await api("ping");if(r.version!==version&&!dirty.size)await pull();else if(dirty.size)save();else synced()}
-  catch(e){if(e.message==="wrong_password")lockOut("密碼已變更，請重新輸入");else setStatus("暫時沒網路，"+(lastSync?"上次同步 "+hm(new Date(lastSync)):"恢復後會自動同步"))}}
+  catch(e){noteErr("檢查 "+(e&&e.name||"")+" "+(e&&e.message||e));if(e.message==="wrong_password")lockOut("密碼已變更，請重新輸入");else setStatus("暫時沒網路，"+(lastSync?"上次同步 "+hm(new Date(lastSync)):"恢復後會自動同步"))}}
 
 /* ---------- 上方：畫面切換與分類 ---------- */
 function renderChips(){
