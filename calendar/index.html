@@ -501,7 +501,7 @@ setTimeout(()=>{try{const t=localStorage.getItem("annie-cal-lasterr");if(t&&$("l
 function setStatus(t){$("status").textContent=t;const st=$("setStatus");if(st)st.textContent=t;const c=$("cloud");
   if(c){c.className="cloud"+(/沒網路|失敗|變更/.test(t)?" off":/中…|中$/.test(t)?" busy":"");c.title=t}}
 const hm=d=>String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
-function synced(){lastSync=Date.now();setStatus("已同步 "+hm(new Date())+(hello&&hello.storage==="pcloud"?" · pCloud":" · 雲端硬碟"))}
+function synced(){lastSync=Date.now();const eb=$("errBar");if(eb)eb.hidden=true;setStatus("已同步 "+hm(new Date())+(hello&&hello.storage==="pcloud"?" · pCloud":" · 雲端硬碟"))}
 
 function b64big(u){return b64(u)}
 async function encBytes(u8){const iv=crypto.getRandomValues(new Uint8Array(12));
@@ -522,8 +522,8 @@ async function save(){if(saving){clearTimeout(saveTimer);saveTimer=setTimeout(sa
   let stage="enc";try{for(let tries=0;tries<4;tries++){
       try{stage="enc";const b=await enc(root);stage="api";const r=await api("save",{base:version,blob:b});stage="done";version=r.version;for(const [k,g] of sending)if((editGen.get(k)||0)===g)dirty.delete(k);okSave=true;synced();syncRem();break}
       catch(e){if(e.message!=="conflict")throw e;stage="merge";root=mergeLocal(await dec(e.data.blob));stage="render";version=e.data.version;refresh(true)}}}
-  catch(e){console.error("save",e);noteErr("存檔 "+stage+"："+(e&&e.name||"")+" "+(e&&e.message||e));setStatus(e.message==="wrong_password"?"密碼已變更，請重新登入":(e instanceof TypeError&&/fetch|network|load/i.test(e.message))?"暫時沒網路，恢復後會自動存":"儲存失敗："+String(e.message||e).slice(0,60))}
-  finally{saving=false;cacheLocal();if(dirty.size){clearTimeout(saveTimer);saveTimer=setTimeout(save,okSave?700:8000)}}}
+  catch(e){console.error("save",e);const net=e instanceof TypeError&&/fetch|network|load/i.test(e.message);if(!(net&&document.hidden))noteErr("存檔 "+stage+"："+(e&&e.name||"")+" "+(e&&e.message||e));setStatus(e.message==="wrong_password"?"密碼已變更，請重新登入":(e instanceof TypeError&&/fetch|network|load/i.test(e.message))?"暫時沒網路，恢復後會自動存":"儲存失敗："+String(e.message||e).slice(0,60))}
+  finally{saving=false;cacheLocal();if(dirty.size){clearTimeout(saveTimer);saveTimer=setTimeout(save,okSave?700:(document.hidden?8000:3000))}}}
 async function pull(){const r=await api("load");let rb;try{rb=await dec(r.blob)}catch(e){noteErr("讀取解密 "+(e&&e.name||"")+" "+(e&&e.message||e)+" len="+(r.blob||"").length);throw e}root=mergeLocal(rb);version=r.version;if(typeof r.remHash==="string")remHash=r.remHash;refresh(true);synced();cacheLocal();if(dirty.size)save();else syncRem()}
 async function tick(){if(!cred||document.hidden||saving)return;
   try{const r=await api("ping");if(r.version!==version&&!dirty.size)await pull();else if(dirty.size)save();else synced()}
