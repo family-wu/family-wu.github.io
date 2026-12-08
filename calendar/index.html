@@ -256,7 +256,8 @@ button{cursor:pointer}
     <button class="btn icon done-btn" id="close" aria-label="完成並儲存">✓</button></div>
   <div class="quick"><div class="qh"><span>直接輸入（一行一筆）</span><select id="qCat" aria-label="編輯哪一本行事曆"></select></div>
     <div class="pals"><div class="palette" id="palette">顏色</div>
-    <div class="palette" id="palette2">底色</div></div>
+    <div class="palette" id="palette2">底色</div>
+    <div class="palette" id="palette3">整天</div></div>
     <ul class="qlist" id="qList" aria-label="這天的事項，一行一筆"></ul></div>
   <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
@@ -305,6 +306,7 @@ button{cursor:pointer}
 .day li.chip-i.cl{box-shadow:inset 3px 0 0 var(--cat);padding-left:7px}
 .day li.chip-i.c-w{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .day.sel{background:color-mix(in srgb,#ffe66b 30%,transparent)}
+.day.dbg{background:var(--bgc)!important}.day.dbg.sel{box-shadow:inset 0 0 0 2px color-mix(in srgb,#e0a800 60%,transparent)}
 .mtitle,.mpick,.cloud,.wkm,.tabbar,.fab{display:none}
 .fab{position:fixed;right:18px;bottom:24px;width:58px;height:58px;border-radius:50%;border:0;background:var(--gold);color:#1d1b16;font-size:32px;line-height:1;box-shadow:0 8px 22px rgb(0 0 0 / .25);z-index:9;display:flex;align-items:center;justify-content:center}
 body.notes .fab{display:none}
@@ -439,7 +441,7 @@ const isoWeek=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDa
 const API="https://script.google.com/macros/s/AKfycbxP8y-8y_RuWTO2AR5nHKDhxxByAx5qZyJYGDegup7FrtKoHjy6kAkK9CtqxY-KIqxZ/exec";
 const PCLOUD_CLIENT_ID=""; /* pCloud 審核通過後填入，「連接 pCloud」按鈕才會出現 */
 const DEFAULT_CATS=[{id:"annie",name:"Annie",color:"#f2c94c"},{id:"gaga",name:"GaGa",color:"#ff8fb1"}];
-let root={v:2,days:{},notes:[],cats:DEFAULT_CATS.slice()};
+let root={v:2,days:{},dayBg:{},notes:[],cats:DEFAULT_CATS.slice()};
 let newBg="",selKey=null,view=new Date(),openKey=null,newColor="w",filter="all",mode="cal",openNote=null,addCatSel=null;
 view=new Date(view.getFullYear(),view.getMonth(),1);
 let editGen=new Map(),cred=null,version=0,dirty=new Set(),saving=false,saveTimer=null,lastSync=0,hello=null;
@@ -449,6 +451,7 @@ function normalize(d){
   if(!d||typeof d!=="object")d={};
   if(d.v!==2)d={v:2,days:d,notes:[],cats:DEFAULT_CATS.slice()};
   d.days=d.days&&typeof d.days==="object"?d.days:{};
+  d.dayBg=d.dayBg&&typeof d.dayBg==="object"?d.dayBg:{};
   d.notes=Array.isArray(d.notes)?d.notes.filter(n=>n&&typeof n.id==="string"):[];
   d.cats=Array.isArray(d.cats)&&d.cats.length?d.cats.filter(c=>c&&typeof c.id==="string"):DEFAULT_CATS.slice();
   for(const k of Object.keys(d.days)){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!Array.isArray(d.days[k]))delete d.days[k];
@@ -489,6 +492,7 @@ function mergeLocal(remote){remote=normalize(remote);
   for(const k of dirty){
     if(k==="cats")remote.cats=root.cats;
     else if(k.startsWith("d:")){const d=k.slice(2);if(root.days[d]&&root.days[d].length)remote.days[d]=root.days[d];else delete remote.days[d]}
+    else if(k.startsWith("b:")){const d=k.slice(2);remote.dayBg=remote.dayBg||{};if(root.dayBg&&root.dayBg[d])remote.dayBg[d]=root.dayBg[d];else delete remote.dayBg[d]}
     else if(k.startsWith("n:")){const id=k.slice(2),mine=root.notes.find(n=>n.id===id);remote.notes=remote.notes.filter(n=>n.id!==id);if(mine)remote.notes.push(mine)}}
   return remote}
 async function cacheLocal(){if(store.get(CK))store.set(DK,JSON.stringify({version,blob:await enc(root),dirty:[...dirty]}))}
@@ -540,7 +544,7 @@ function render(){
       const list=(root.days[k]||[]).filter(show);
       const items=list.map((it,j)=>{const hit=!q||it.t.toLowerCase().includes(q);
         return`<li class="chip-i c-${esc(it.c||"w")}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}${it.d?" done":""}${hit?"":" dim"}${many?" cl":""}" style="--cat:${safeColor(catOf(it.cat).color)}"><span class="no">${j+1}. </span>${it.rem&&!it.d?'<span class="rb" aria-label="秘書查得到">🔔</span>':""}${esc(it.t)}</li>`}).join("");
-      h+=`<div class="day${d.getMonth()!==m?" out":""}${k===tk?" today":""}${k===selKey?" sel":""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
+      h+=`<div class="day${d.getMonth()!==m?" out":""}${k===tk?" today":""}${k===selKey?" sel":""}${/^[yknsve]$/.test((root.dayBg||{})[k]||"")?" dbg bg-"+root.dayBg[k]:""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
         <div class="dn"><b class="dnum">${d.getDate()}</b>${sub}</div>${items?`<ol>${items}</ol>`:""}</div>`}}
   $("grid").innerHTML=h;
   if(q){let n=0;for(const k in root.days)for(const it of root.days[k])if(show(it)&&it.t.toLowerCase().includes(q))n++;
@@ -551,7 +555,7 @@ function render(){
 
 /* ---------- 單日編輯 ---------- */
 function catOptions(sel){return root.cats.map(c=>`<option value="${esc(c.id)}"${c.id===sel?" selected":""}>${esc(c.name)}</option>`).join("")}
-function openDay(k){openKey=k;selKey=k;const d=fromKey(k),l=lunar(d),tm=terms(d.getFullYear())[k],fs=fest(d,l);
+function openDay(k){openKey=k;selKey=k;setTimeout(syncDayBg,0);const d=fromKey(k),l=lunar(d),tm=terms(d.getFullYear())[k],fs=fest(d,l);
   $("shTitle").textContent=`${d.getMonth()+1}月${d.getDate()}日 星期${WD[(d.getDay()+6)%7]}`;
   $("shSub").textContent=[l?`農曆${l.mName}${l.dName}`:"",fs,tm].filter(Boolean).join(" · ");
   addCatSel=filter!=="all"?filter:(addCatSel&&root.cats.some(c=>c.id===addCatSel)?addCatSel:root.cats[0].id);
@@ -634,6 +638,11 @@ $("palette2").addEventListener("click",e=>{const b=e.target.closest("[data-bg]")
   newBg=bg;for(const x of $("palette2").querySelectorAll("[data-bg]"))x.setAttribute("aria-pressed",x===b);
   const nr=$("qList").querySelector(".qr.new");if(nr){nr.className="qr new"+(bg?" bg-"+bg:"");nr.querySelector("input[type=text]").focus()}});
 $("palette").addEventListener("pointerdown",e=>{if(e.target.closest("[data-c]"))e.preventDefault()});
+$("palette3").insertAdjacentHTML("beforeend",BGS.map(([b,n])=>`<button class="sw${b?" bg-"+b:""}" data-dbg="${b}" style="${b?"background:var(--bgc)":""}" aria-label="整天${n}底色" aria-pressed="${b===""}">${b?"":"無"}</button>`).join(""));
+$("palette3").addEventListener("pointerdown",e=>{if(e.target.closest("[data-dbg]"))e.preventDefault()});
+function syncDayBg(){const v=(root.dayBg||{})[openKey]||"";for(const x of $("palette3").querySelectorAll("[data-dbg]"))x.setAttribute("aria-pressed",x.dataset.dbg===v)}
+$("palette3").addEventListener("click",e=>{const b=e.target.closest("[data-dbg]");if(!b||!openKey)return;const v=b.dataset.dbg;root.dayBg=root.dayBg||{};
+  if(v)root.dayBg[openKey]=v;else delete root.dayBg[openKey];persist("b:"+openKey);render();syncDayBg()});
 function mutate(fn){const k=openKey;const list=(root.days[k]||[]).slice();fn(list);if(list.length)root.days[k]=list;else delete root.days[k];persist("d:"+k);renderItems();render()}
 $("palette").insertAdjacentHTML("beforeend",COLORS.map(([c,n])=>`<button class="dot ${c}" data-c="${c}" aria-label="${n}色" aria-pressed="${c==="w"}"></button>`).join(""));
 $("palette").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;const c=b.dataset.c,k=openKey;
