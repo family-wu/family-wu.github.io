@@ -128,7 +128,7 @@ button{cursor:pointer}
 </main>
 
 <style>
-.nwrap{display:none;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:0;min-height:calc(100vh - 60px)}
+.nwrap{display:none;grid-template-columns:minmax(300px,420px) minmax(0,1fr);gap:0;min-height:calc(100vh - 60px)}
 .nwrap.on{display:grid}
 .nlist{border-right:1px solid var(--line);display:flex;flex-direction:column;max-height:calc(100vh - 60px)}
 .nlist .bar{padding:10px;display:flex;gap:8px;border-bottom:1px solid var(--line)}
@@ -141,6 +141,21 @@ button{cursor:pointer}
 .nl .nt .pin{color:var(--gold);font-size:12px;border:1px solid var(--gold);border-radius:5px;padding:0 4px;font-weight:500}
 .nl .ns{color:var(--mute);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .nl .nm{color:var(--mute);font-size:12px;margin-top:2px}
+.nl.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:12px;align-content:start}
+.nl.cards li.card>button{background:var(--bgc,var(--panel));border-radius:18px;box-shadow:0 2px 10px rgb(0 0 0 / .07);padding:14px 14px 12px;min-height:150px;display:flex;flex-direction:column;gap:6px;height:100%}
+.nl.cards li.card>button:hover{background:var(--bgc,var(--panel));filter:brightness(.98)}
+.nl.cards li.card>button[aria-current=true]{outline:2px solid var(--gold);background:var(--bgc,var(--panel))}
+.nl.cards .nt{font-size:16px;line-height:1.4}
+.nl.cards .ns{color:var(--ink);font-size:15px;line-height:1.55;white-space:pre-line;-webkit-line-clamp:7;font-weight:600}
+.nl.cards .nt+.ns{font-weight:400;-webkit-line-clamp:5}
+.nl.cards .cks{list-style:none;margin:0;padding:0;font-size:14px;line-height:1.5}
+.nl.cards .cks li{display:flex;gap:6px;align-items:flex-start;padding:2px 0}
+.nl.cards .cks .box{flex:none;width:17px;height:17px;border:1.5px solid var(--mute);border-radius:50%;margin-top:2px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;cursor:pointer}
+.nl.cards .cks li.d{opacity:.5;text-decoration:line-through}.nl.cards .cks li.d .box{background:var(--gold);border-color:var(--gold);color:#fff}
+.nl.cards .more{color:var(--mute);font-size:12px}
+.nl.cards .nm{margin-top:auto;padding-top:6px}
+.nl.cards .empty2{grid-column:1/-1;color:var(--mute);text-align:center;padding:30px 0}
+.ncol{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mute)}
 .ned{padding:16px clamp(14px,3vw,36px) 40px;overflow:auto;max-height:calc(100vh - 60px)}
 .ned .empty{color:var(--mute);padding:40px 0;text-align:center}
 .ned .ttl{width:100%;border:0;background:none;font-size:24px;font-weight:700;padding:6px 0;border-bottom:1px solid var(--line)}
@@ -167,8 +182,8 @@ button{cursor:pointer}
 </style>
 <section class="nwrap" id="notesView">
   <div class="nlist">
-    <div class="bar"><button class="btn pri" id="newNote">＋ 新增記事</button></div>
-    <ul class="nl" id="nl"></ul>
+    <div class="bar"><button class="btn pri" id="newNote">＋ 便條</button><button class="btn" id="newTodo">＋ 待辦清單</button></div>
+    <ul class="nl cards" id="nl"></ul>
   </div>
   <div class="ned" id="ned"><p class="empty">選一則記事，或按「新增記事」。</p></div>
 </section>
@@ -681,18 +696,26 @@ const fmtDate=k=>{const d=fromKey(k);return`${d.getMonth()+1}/${d.getDate()}`};
 function noteMatches(n,q){if(!q)return true;q=q.toLowerCase();return(n.title+" "+n.body+" "+n.check.map(c=>c.t).join(" ")).toLowerCase().includes(q)}
 function renderNotes(fromRemote){const q=$("q").value.trim();
   const list=root.notes.filter(n=>show(n)&&noteMatches(n,q)).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||(b.upd||0)-(a.upd||0));
-  $("nl").innerHTML=list.length?list.map(n=>{const done=n.check.filter(c=>c.d).length;
-    return`<li><button data-id="${esc(n.id)}" aria-current="${n.id===openNote}">
-      <div class="nt"><span class="cdot" style="background:${safeColor(catOf(n.cat).color)}"></span>${n.pin?'<span class="pin">釘選</span>':""}${esc(n.title||"（無標題）")}</div>
-      <div class="ns">${esc(n.body.slice(0,120))}</div>
-      <div class="nm">${n.date?esc(fmtDate(n.date))+" · ":""}${n.check.length?`清單 ${done}/${n.check.length} · `:""}${n.imgs.length?`照片 ${n.imgs.length} · `:""}${n.upd?esc(new Date(n.upd).toLocaleDateString("zh-TW")):""}</div></button></li>`}).join("")
-    :`<li class="empty2">${q?"找不到符合的記事":"還沒有記事，按上面「新增記事」開始。"}</li>`;
+  const stamp=t=>{const d=new Date(t);return`${d.getMonth()+1}月${d.getDate()} ${hm(d)}`};
+  $("nl").innerHTML=list.length?list.map(n=>{const done=n.check.filter(c=>c.d).length,col=/^[yknsve]$/.test(n.color||"")?" bg-"+n.color:"";
+    const cks=n.check.slice(0,6).map((c,i)=>`<li class="${c.d?"d":""}"><span class="box" data-ck="${i}" data-nid="${esc(n.id)}" role="checkbox" aria-checked="${!!c.d}" aria-label="勾選">${c.d?"✓":""}</span><span>${esc(c.t)}</span></li>`).join("");
+    return`<li class="card${col}"><button data-id="${esc(n.id)}" aria-current="${n.id===openNote}">
+      ${n.title||n.pin?`<div class="nt"><span class="cdot" style="background:${safeColor(catOf(n.cat).color)}"></span>${n.pin?'<span class="pin">釘選</span>':""}${esc(n.title)}</div>`:""}
+      ${n.body?`<div class="ns">${esc(n.body.slice(0,300))}</div>`:""}
+      ${cks?`<ul class="cks">${cks}</ul>${n.check.length>6?`<div class="more">…還有 ${n.check.length-6} 項</div>`:""}`:""}
+      ${!n.title&&!n.body&&!cks?'<div class="ns" style="color:var(--mute);font-weight:400">（空白便條）</div>':""}
+      <div class="nm">${n.date?esc(fmtDate(n.date))+" · ":""}${n.check.length?`待辦 ${done}/${n.check.length} · `:""}${n.imgs.length?`照片 ${n.imgs.length} · `:""}${n.upd?esc(stamp(n.upd)):""}</div></button></li>`}).join("")
+    :`<li class="empty2">${q?"找不到符合的記事":"還沒有記事，按上面「＋ 便條」或「＋ 待辦清單」開始。"}</li>`;
   const ed=$("ned");if(!fromRemote||!ed.contains(document.activeElement))renderEditor()}
-$("nl").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b)showNote(b.dataset.id)});
+$("nl").addEventListener("click",e=>{const ck=e.target.closest("[data-ck]");
+  if(ck){e.preventDefault();e.stopPropagation();const i=+ck.dataset.ck,id=ck.dataset.nid;const n=noteById(id);if(!n||!n.check[i])return;
+    n.check[i]={...n.check[i],d:!n.check[i].d};n.upd=Date.now();persist("n:"+id);renderNotesListOnly();if(openNote===id)renderEditor();return}
+  const b=e.target.closest("[data-id]");if(b)showNote(b.dataset.id)});
 function showNote(id){openNote=id;setTimeout(saveUI,0);$("notesView").classList.add("editing");renderNotes();renderEditor()}
 function newNote(date){const n={id:uid("n"),title:"",body:"",cat:filter!=="all"?filter:root.cats[0].id,pin:false,date:date||"",check:[],imgs:[],upd:Date.now()};
   root.notes.push(n);persist("n:"+n.id);showNote(n.id);setTimeout(()=>{const t=document.querySelector(".ned .ttl");if(t)t.focus()},50)}
 $("newNote").addEventListener("click",()=>newNote(""));
+$("newTodo").addEventListener("click",()=>{newNote("");const n=noteById(openNote);if(n){n.title="待辦清單";persist("n:"+n.id);renderNotesListOnly();renderEditor()}setTimeout(()=>{const t=$("nCkIn");if(t)t.focus()},80)});
 const noteById=id=>root.notes.find(n=>n.id===id);
 function captureNote(){const n=noteById(openNote),t=$("nTitle"),b=$("nBody");if(!n||!t||!b)return;
   if(t.value!==n.title||b.value!==n.body){n.title=t.value;n.body=b.value;n.upd=Date.now();persist("n:"+n.id)}}
@@ -709,11 +732,12 @@ function renderEditor(){const ed=$("ned"),n=noteById(openNote);
       <label style="font-size:14px;color:var(--mute)">連到日期 <input type="date" id="nDate" value="${esc(n.date||"")}"></label>
       ${n.date?'<button class="btn" id="nDateClr">取消日期</button>':""}
       <span class="grow"></span><button class="btn danger" id="nDel">刪除記事</button></div>
+    <div class="ncol">便條顏色 ${BGS.map(([b,nm])=>`<button class="sw${b?" bg-"+b:""}" data-ncol="${b}" style="${b?"background:var(--bgc)":""}" aria-label="${nm}" aria-pressed="${(n.color||"")===b}">${b?"":"白"}</button>`).join("")}</div>
     <textarea id="nBody" placeholder="寫點什麼…" aria-label="內容">${esc(n.body)}</textarea>
-    <h3>勾選清單</h3>
+    <h3>待辦清單</h3>
     <ul class="ck" id="nCk">${n.check.map((c,i)=>`<li class="${c.d?"done":""}" data-i="${i}"><input type="checkbox" ${c.d?"checked":""} aria-label="完成">
       <input type="text" value="${esc(c.t)}" aria-label="清單項目 ${i+1}"><button class="mini" data-del="${i}" aria-label="刪除">✕</button></li>`).join("")}</ul>
-    <form class="ckadd" id="nCkAdd"><input id="nCkIn" placeholder="新增清單項目，按 Enter" autocomplete="off" aria-label="新增清單項目"><button class="btn" type="submit">新增</button></form>
+    <form class="ckadd" id="nCkAdd"><input id="nCkIn" placeholder="新增待辦，按 Enter" autocomplete="off" aria-label="新增清單項目"><button class="btn" type="submit">新增</button></form>
     <h3>照片</h3>
     <div class="photos" id="nPh">${n.imgs.map(id=>`<button data-img="${esc(id)}" aria-label="看照片">載入中…</button>`).join("")}
       <label>＋ 加入照片<input type="file" id="nFile" accept="image/*" multiple hidden></label></div>`;
@@ -733,6 +757,7 @@ $("ned").addEventListener("change",e=>{const id=openNote;
 $("ned").addEventListener("click",e=>{const id=openNote,t=e.target;
   if(t.id==="nBack"){captureNote();openNote=null;$("notesView").classList.remove("editing");renderNotes();saveUI();return}
   if(t.id==="nPin")editNote(id,n=>{n.pin=!n.pin},true);
+  if(t.dataset&&t.dataset.ncol!=null){captureNote();const v=t.dataset.ncol;editNote(id,n=>{if(v)n.color=v;else delete n.color},true);return}
   if(t.id==="nDateClr")editNote(id,n=>{n.date=""},true);
   if(t.dataset&&t.dataset.del!=null){const i=+t.dataset.del;editNote(id,n=>{n.check.splice(i,1)},true)}
   if(t.id==="nDel"){const n=noteById(id),idx=root.notes.indexOf(n);root.notes.splice(idx,1);persist("n:"+id);openNote=null;$("notesView").classList.remove("editing");renderNotes();
