@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-06-1720">
+<meta name="build" content="2026-12-08-1640">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -566,8 +566,17 @@ function renderAlbum(){if(!A)return;
 }
 
 var busy=false;
+/* 小幫手按鈕打開的小頁面（?go=month / bday / mem / cal）：只有點的人看得到 */
+(function(){try{var q=new URLSearchParams(location.search),g=q.get('go');
+  if(!g){var st=q.get('liff.state');if(st){var m=/[?&]go=(\w+)/.exec(decodeURIComponent(st));if(m)g=m[1]}}
+  if(g&&/^(month|bday|mem|cal)$/.test(g)){sessionStorage.setItem('go',g);if(store.get('session'))history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}})();
+function runGo(){var g=null;try{g=sessionStorage.getItem('go');sessionStorage.removeItem('go')}catch(e){}if(!g)return;
+  if(g==='cal'){location.hash='cal';return}
+  if(g==='mem'){api('helperPage','mem').then(function(r){if(!r||!r.id){done('相簿裡還沒有可以回憶的照片');return}openAfter=r.id;if(location.hash==='#album-'+r.album)route();else location.hash='album-'+r.album},function(){});return}
+  if(location.hash)location.hash='';
+  api('helperPage',g).then(function(r){if(!r)return;sheet('<h2>'+esc(r.title)+'</h2><p class="msg" style="white-space:pre-wrap;text-align:left;line-height:1.7">'+esc(r.text)+'</p><button class="big-btn" id="sOk" style="min-height:64px">好</button>');$('sOk').onclick=closeSheet},function(e){if(e&&e.code!=='auth')done('網路不穩，請再試一次')})}
 function load(){if(busy||!store.get('session'))return;busy=true;
-  apiR(25000,'getData',[],4).then(function(d){busy=false;D=d;loaded=true;route();if(cur>=0)show(Math.min(cur,list.length-1))},
+  apiR(25000,'getData',[],4).then(function(d){busy=false;D=d;loaded=true;route();runGo();if(cur>=0)show(Math.min(cur,list.length-1))},
     function(e){busy=false;if(e.code!=='auth'&&e.code!=='notmember')done('網路不穩，請按「重新整理」')})}
 
 /* ---------- 看照片 ---------- */
