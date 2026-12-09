@@ -287,6 +287,7 @@ button{cursor:pointer}
 .mbox h2{margin:0 0 12px;font-size:19px;color:var(--gold)}
 .crow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .crow input[type=text]{flex:1;height:42px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:0 10px;font-size:16px}
+.crow .nonly{display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap;color:var(--mut,#888)}
 .crow input[type=color]{width:42px;height:42px;border:1px solid var(--line);border-radius:9px;background:none;padding:2px}
 .viewer{position:fixed;inset:0;background:rgb(0 0 0 / .88);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:25;padding:16px;gap:12px}
 .viewer.on{display:flex}
@@ -504,6 +505,7 @@ function normalize(d){
     else d.days[k]=d.days[k].filter(x=>x&&typeof x.t==="string")}
   for(const n of d.notes){n.title=String(n.title||"");n.body=String(n.body||"");n.check=Array.isArray(n.check)?n.check:[];n.imgs=Array.isArray(n.imgs)?n.imgs:[];}
   return d}
+const nOnly=c=>!!(c&&c.only==="notes");const calCats=()=>{const a=root.cats.filter(c=>!nOnly(c));return a.length?a:root.cats};const modeCats=()=>mode==="cal"?calCats():root.cats;const nOnlyNote=n=>nOnly(root.cats.find(c=>c.id===n.cat));
 const catOf=id=>root.cats.find(c=>c.id===id)||root.cats[0];
 const catId=x=>(x&&root.cats.some(c=>c.id===x))?x:root.cats[0].id;
 const safeColor=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:"#999999";
@@ -560,25 +562,25 @@ async function tick(){if(!cred||document.hidden||saving)return;
 /* ---------- 上方：畫面切換與分類 ---------- */
 function renderChips(){
   $("chips").innerHTML=`<button class="chip" data-f="all" aria-pressed="${filter==="all"}">全部</button>`+
-    root.cats.map(c=>`<button class="chip" data-f="${esc(c.id)}" aria-pressed="${filter===c.id}"><span class="cdot" style="background:${safeColor(c.color)}"></span>${esc(c.name)}</button>`).join("")+
+    modeCats().map(c=>`<button class="chip" data-f="${esc(c.id)}" aria-pressed="${filter===c.id}"><span class="cdot" style="background:${safeColor(c.color)}"></span>${esc(c.name)}</button>`).join("")+
     `<button class="chip ghost" id="editCats" aria-label="編輯分類">編輯分類</button>`}
 $("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="editCats"){openCats();return}
-  filter=b.dataset.f;if(filter!=="all"&&!root.cats.some(c=>c.id===filter))filter="all";refresh()});
+  filter=b.dataset.f;if(filter!=="all"&&!modeCats().some(c=>c.id===filter))filter="all";refresh()});
 function setMode(m){mode=m;document.body.classList.toggle("notes",m==="notes");$("tCal").setAttribute("aria-pressed",m==="cal");$("tNotes").setAttribute("aria-pressed",m==="notes");$("vCal").setAttribute("aria-pressed",m==="cal");$("vNotes").setAttribute("aria-pressed",m==="notes");
   $("calView").style.display=m==="cal"?"flex":"none";$("notesView").classList.toggle("on",m==="notes");$("nav").style.display=m==="cal"?"flex":"none";refresh()}
 $("vCal").addEventListener("click",()=>setMode("cal"));$("vNotes").addEventListener("click",()=>setMode("notes"));
 const UK="annie-cal-ui";
 function saveUI(){store.set(UK,JSON.stringify({filter}))}
 function loadUI(){try{const u=JSON.parse(store.get(UK)||"null");if(u&&typeof u.filter==="string")filter=u.filter}catch(e){}}
-function refresh(fromRemote){if(filter!=="all"&&!root.cats.some(c=>c.id===filter))filter="all";renderChips();if(mode==="cal")render();else renderNotes(fromRemote);if(openKey)renderItems();saveUI()}
+function refresh(fromRemote){if(filter!=="all"&&!modeCats().some(c=>c.id===filter))filter="all";renderChips();if(mode==="cal")render();else renderNotes(fromRemote);if(openKey)renderItems();saveUI()}
 
 /* ---------- 月曆 ---------- */
 function render(){
   const y=view.getFullYear(),m=view.getMonth(),now=new Date(),tk=key(now),lt=lunar(now);
   $("title").innerHTML=esc(`${now.getMonth()+1}月${now.getDate()}日 星期${WD[(now.getDay()+6)%7]}`)+(lt?`<small>農曆${esc(lt.mName+lt.dName)}</small>`:"");
   $("monthName").textContent=`${y}年 ${m+1}月`+(filter==="all"?"":" · "+catOf(filter).name);
-  const q=$("q").value.trim().toLowerCase(),many=filter==="all"&&root.cats.length>1;
-  const nByDate={};for(const n of root.notes)if(n.date&&show(n))nByDate[n.date]=(nByDate[n.date]||0)+1;
+  const q=$("q").value.trim().toLowerCase(),many=filter==="all"&&calCats().length>1;
+  const nByDate={};for(const n of root.notes)if(n.date&&show(n)&&!nOnlyNote(n))nByDate[n.date]=(nByDate[n.date]||0)+1;
   const start=new Date(y,m,1);start.setDate(1-((start.getDay()+6)%7));
   const end=new Date(y,m+1,0);const weeks=Math.ceil((Math.round((end-start)/864e5)+1)/7);
   let h='<div class="corner"></div>'+[...WD].map(w=>`<div class="dow"><span class="lg">星期</span>${w}</div>`).join("");
@@ -602,11 +604,11 @@ function render(){
 }
 
 /* ---------- 單日編輯 ---------- */
-function catOptions(sel){return root.cats.map(c=>`<option value="${esc(c.id)}"${c.id===sel?" selected":""}>${esc(c.name)}</option>`).join("")}
+function catOptions(sel,all){return (all?root.cats:calCats()).map(c=>`<option value="${esc(c.id)}"${c.id===sel?" selected":""}>${esc(c.name)}</option>`).join("")}
 function openDay(k){openKey=k;selKey=k;setTimeout(syncDayBg,0);const d=fromKey(k),l=lunar(d),tm=terms(d.getFullYear())[k],fs=fest(d,l);
   $("shTitle").textContent=`${d.getMonth()+1}月${d.getDate()}日 星期${WD[(d.getDay()+6)%7]}`;
   $("shSub").textContent=[l?`農曆${l.mName}${l.dName}`:"",fs,tm].filter(Boolean).join(" · ");
-  addCatSel=filter!=="all"?filter:(addCatSel&&root.cats.some(c=>c.id===addCatSel)?addCatSel:root.cats[0].id);
+  addCatSel=filter!=="all"?filter:(addCatSel&&calCats().some(c=>c.id===addCatSel)?addCatSel:calCats()[0].id);
   if($("qList").contains(document.activeElement))document.activeElement.blur();lastRow=null;
   renderItems();renderQuick();$("sheet").classList.add("on");$("veil").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
   const nr=document.querySelector("#qList .qr.new input[type=text]");try{nr.focus({preventScroll:true})}catch(e){}}
@@ -624,7 +626,7 @@ function renderItems(){const all=root.days[openKey]||[];const list=all.map((it,i
     <button class="mini" data-act="up" aria-label="上移">↑</button>
     <button class="mini" data-act="down" aria-label="下移">↓</button>
     <button class="mini" data-act="del" aria-label="刪除">✕</button></li>`).join(""):`<li class="empty2">還沒有事項，在上面的框裡直接打字就會新增。</li>`;
-  const ns=root.notes.filter(n=>n.date===openKey&&show(n));
+  const ns=root.notes.filter(n=>n.date===openKey&&show(n)&&!nOnlyNote(n));
   $("addCat").innerHTML=catOptions(addCatSel)}
 /* ---------- 一行一筆的直接編輯區 ---------- */
 let qTimer=null,lastRow=null;
@@ -692,7 +694,7 @@ $("palette3").addEventListener("pointerdown",e=>{if(e.target.closest("[data-dbg]
 function dbgOf(k,cat){const o=(root.dayBg||{})[k];if(!o||typeof o!=="object")return"";let v="";
   if(cat)v=o[cat]||"";else if(filter!=="all")v=o[filter]||"";else for(const c of root.cats){if(o[c.id]){v=o[c.id];break}}
   return/^[yknsve]$/.test(v)?v:""}
-function bookOf(){return quickCat()||(root.cats[0]&&root.cats[0].id)||"annie"}
+function bookOf(){return quickCat()||(calCats()[0]&&calCats()[0].id)||"annie"}
 function syncDayBg(){const v=dbgOf(openKey,bookOf());for(const x of $("palette3").querySelectorAll("[data-dbg]"))x.setAttribute("aria-pressed",x.dataset.dbg===v)}
 $("palette3").addEventListener("click",e=>{const b=e.target.closest("[data-dbg]");if(!b||!openKey)return;const v=b.dataset.dbg;root.dayBg=root.dayBg||{};
   const bk=bookOf(),o={...(root.dayBg[openKey]||{})};if(v)o[bk]=v;else delete o[bk];if(Object.keys(o).length)root.dayBg[openKey]=o;else delete root.dayBg[openKey];persist("b:"+openKey);render();syncDayBg()});
@@ -789,7 +791,7 @@ function renderEditor(){const ed=$("ned"),n=noteById(openNote);
       <button class="tb danger" id="nDel">🗑 刪除</button>
     </div>
     ${nUI.pal?`<div class="npane ncol">便條顏色 ${BGS.map(([b,nm])=>`<button class="sw${b?" bg-"+b:""}" data-ncol="${b}" style="${b?"background:var(--bgc)":""}" aria-label="${nm}" aria-pressed="${(n.color||"")===b}">${b?"":"白"}</button>`).join("")}</div>`:""}
-    ${nUI.date?`<div class="npane">連到日期 <input type="date" id="nDate" value="${esc(n.date||"")}">${n.date?'<button class="btn" id="nDateClr">取消日期</button>':""}${root.cats.length>1?` · 放在 <select id="nCat" aria-label="分類">${catOptions(catId(n.cat))}</select>`:""}</div>`:""}
+    ${nUI.date?`<div class="npane">連到日期 <input type="date" id="nDate" value="${esc(n.date||"")}">${n.date?'<button class="btn" id="nDateClr">取消日期</button>':""}${root.cats.length>1?` · 放在 <select id="nCat" aria-label="分類">${catOptions(catId(n.cat),true)}</select>`:""}</div>`:""}
   </div>`;
   for(const id of n.imgs)loadThumb(id);growBody();
   if(keepId){const el=$(keepId);if(el){el.focus({preventScroll:true});try{el.setSelectionRange(keepPos,keepPos)}catch(e){}}}
@@ -856,10 +858,12 @@ $("vDel").addEventListener("click",()=>{if(!viewing)return;const {noteId,id}=vie
 function openCats(){renderCatRows();$("catModal").classList.add("on")}
 function renderCatRows(){$("catRows").innerHTML=root.cats.map((c,i)=>`<div class="crow" data-i="${i}">
   <input type="color" value="${safeColor(c.color)}" aria-label="顏色"><input type="text" value="${esc(c.name)}" aria-label="分類名稱">
+  <label class="nonly" title="勾選後只出現在記事本，月曆不顯示"><input type="checkbox" data-only="${i}" ${nOnly(c)?"checked":""}>只在記事本</label>
   <button class="mini" data-up="${i}" aria-label="上移">↑</button><button class="mini danger" data-rm="${i}" aria-label="刪除分類" ${root.cats.length<2?"disabled":""}>✕</button></div>`).join("")}
 function catsChanged(){persist("cats");renderChips();if(mode==="cal")render();else renderNotes()}
 $("catRows").addEventListener("change",e=>{const row=e.target.closest(".crow");if(!row)return;const i=+row.dataset.i;
   if(e.target.type==="color")root.cats[i]={...root.cats[i],color:e.target.value};
+  if(e.target.type==="checkbox"){const c={...root.cats[i]};if(e.target.checked)c.only="notes";else delete c.only;root.cats[i]=c}
   if(e.target.type==="text"){const v=e.target.value.trim();if(v)root.cats[i]={...root.cats[i],name:v};else e.target.value=root.cats[i].name}catsChanged()});
 $("catRows").addEventListener("click",e=>{const t=e.target;
   if(t.dataset.up!=null){const i=+t.dataset.up;if(i>0){[root.cats[i-1],root.cats[i]]=[root.cats[i],root.cats[i-1]];catsChanged();renderCatRows()}}
@@ -975,6 +979,7 @@ function showGate(){setupMode=hello&&!hello.ready;
   $("gmsg").textContent=!hello?"連不上後台，請確認網路後重新整理":setupMode?"第一次使用：請設定一組只有你知道的密碼（至少 8 個字）。忘記密碼就打不開資料，請記好。":"請輸入密碼";
   $("pw2").style.display=setupMode?"block":"none";$("gobtn").textContent=setupMode?"設定密碼並開始使用":"打開";setTimeout(()=>$("pw").focus(),50)}
 async function enter(){$("gate").classList.add("off");refresh();await pull();await connectPcloud();showPcloudBtn();
+  window.annieNotesCat=async(name,color,fromTitles,fromCat)=>{let c=root.cats.find(q=>q.name===name);if(!c){c={id:uid("c"),name,color:color||"#b48cff",only:"notes"};root.cats.push(c)}else if(c.only!=="notes"){root.cats[root.cats.indexOf(c)]=c={...c,only:"notes"}}dirty.add("cats");const fc=root.cats.find(q=>q.name===fromCat||q.id===fromCat);let n=0;for(const x of root.notes){if(fc&&x.cat!==fc.id)continue;if(fromTitles.some(p=>(x.title||"").startsWith(p))){x.cat=c.id;dirty.add("n:"+x.id);n++}}refresh();await save();return n};
   window.annieDays=k=>(root.days[k]||[]).map((x,i)=>[i,x.t,x.d,(root.cats.find(q=>q.id===x.cat)||{}).name]);
   window.annieSetDone=async(k,i,d)=>{const x=(root.days[k]||[])[i];if(!x)return false;x.d=!!d;dirty.add("d:"+k);refresh();await save();return true};
   window.annieImport=async(obj,cat,merge)=>{let n=0;const byName=x=>{const f=root.cats.find(q=>q.id===x||q.name===x);return f?f.id:catId(x)};const c=byName(cat);
