@@ -156,7 +156,35 @@ button{cursor:pointer}
 .nl.cards .nm{margin-top:auto;padding-top:6px}
 .nl.cards .empty2{grid-column:1/-1;color:var(--mute);text-align:center;padding:30px 0}
 .ncol{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mute)}
-.ned{padding:16px clamp(14px,3vw,36px) 40px;overflow:auto;max-height:calc(100vh - 60px)}
+.nl.cards .sec{grid-column:1/-1;font-size:13px;color:var(--mute);padding:2px 4px 0;font-weight:600}
+.ned2{max-width:720px;margin:0 auto}
+.ntop{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:6px;padding:6px 0 10px;background:var(--bg)}
+.ntop .nback{border:0;background:none;color:var(--gold);font-size:17px;font-weight:600;padding:8px 6px;display:flex;align-items:center;gap:2px}
+.ntop .saved{color:var(--mute);font-size:12px;margin-left:auto}
+.ntop .ndone{border:0;background:var(--gold);color:#fff;border-radius:999px;padding:7px 16px;font-size:15px;font-weight:600}
+.paper{background:var(--bgc,var(--panel));border-radius:20px;box-shadow:0 2px 14px rgb(0 0 0 / .07);padding:16px 16px 10px}
+.ned .paper .ttl{width:100%;border:0!important;background:none;font-size:20px;font-weight:700;padding:4px 0 6px;outline:none}
+.ned .paper textarea{width:100%;min-height:44px;border:0!important;background:none!important;padding:4px 0!important;font-size:16px;line-height:1.65;resize:none;outline:none;overflow:hidden}
+.ned .paper .ck{margin:4px 0 2px}
+.ned .paper .ck li{padding:1px 0}
+.ned .paper .ck input[type=checkbox]{appearance:none;-webkit-appearance:none;width:22px;height:22px;border:2px solid var(--mute);border-radius:50%;margin:0;display:grid;place-content:center;cursor:pointer}
+.ned .paper .ck input[type=checkbox]:checked{background:var(--gold);border-color:var(--gold)}
+.ned .paper .ck input[type=checkbox]:checked::after{content:"✓";color:#fff;font-size:13px;font-weight:700}
+.ned .paper .ck input[type=text]{height:40px}
+.ned .paper .ck .mini{opacity:.45}
+.ned .paper .ckadd{margin:2px 0 6px;align-items:center}
+.ned .paper .ckadd .plus{width:22px;text-align:center;color:var(--gold);font-size:20px;flex:none}
+.ned .paper .ckadd input{border:0;background:none;height:40px;padding:0 8px;outline:none}
+.ned .paper .donehd{border:0;background:none;color:var(--mute);font-size:13px;padding:8px 0 4px;display:flex;gap:4px;align-items:center}
+.ned .paper .photos{margin-top:10px}
+.ntools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.ntools .tb{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 12px;font-size:14px;display:inline-flex;gap:5px;align-items:center;cursor:pointer;color:var(--ink)}
+.ntools .tb[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--panel))}
+.ntools .tb.danger{color:var(--r)}
+.npane{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:6px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mute)}
+.nchips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.nchips span{font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:999px;padding:2px 8px}
+.ned{padding:6px clamp(14px,3vw,36px) 40px;overflow:auto;max-height:calc(100vh - 60px)}
 .ned .empty{color:var(--mute);padding:40px 0;text-align:center}
 .ned .ttl{width:100%;border:0;background:none;font-size:24px;font-weight:700;padding:6px 0;border-bottom:1px solid var(--line)}
 .ned .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
@@ -698,10 +726,11 @@ function noteMatches(n,q){if(!q)return true;q=q.toLowerCase();return(n.title+" "
 function renderNotes(fromRemote){const q=$("q").value.trim();
   const list=root.notes.filter(n=>show(n)&&noteMatches(n,q)).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||(b.upd||0)-(a.upd||0));
   const stamp=t=>{const d=new Date(t);return`${d.getMonth()+1}月${d.getDate()} ${hm(d)}`};
-  $("nl").innerHTML=list.length?list.map(n=>{const done=n.check.filter(c=>c.d).length,col=/^[yknsve]$/.test(n.color||"")?" bg-"+n.color:"";
-    const cks=n.check.slice(0,6).map((c,i)=>`<li class="${c.d?"d":""}"><span class="box" data-ck="${i}" data-nid="${esc(n.id)}" role="checkbox" aria-checked="${!!c.d}" aria-label="勾選">${c.d?"✓":""}</span><span>${esc(c.t)}</span></li>`).join("");
-    return`<li class="card${col}"><button data-id="${esc(n.id)}" aria-current="${n.id===openNote}">
-      ${n.title||n.pin?`<div class="nt"><span class="cdot" style="background:${safeColor(catOf(n.cat).color)}"></span>${n.pin?'<span class="pin">釘選</span>':""}${esc(n.title)}</div>`:""}
+  const pinN=list.filter(n=>n.pin).length;
+  $("nl").innerHTML=list.length?list.map((n,ix)=>{const sec=pinN&&ix===0?'<li class="sec">📌 釘選</li>':pinN&&ix===pinN?'<li class="sec">其他</li>':"";const done=n.check.filter(c=>c.d).length,col=/^[yknsve]$/.test(n.color||"")?" bg-"+n.color:"";
+    const cks=n.check.map((c,i)=>({c,i})).sort((a,b)=>(a.c.d?1:0)-(b.c.d?1:0)).slice(0,6).map(({c,i})=>`<li class="${c.d?"d":""}"><span class="box" data-ck="${i}" data-nid="${esc(n.id)}" role="checkbox" aria-checked="${!!c.d}" aria-label="勾選">${c.d?"✓":""}</span><span>${esc(c.t)}</span></li>`).join("");
+    return`${sec}<li class="card${col}"><button data-id="${esc(n.id)}" aria-current="${n.id===openNote}">
+      ${n.title?`<div class="nt"><span class="cdot" style="background:${safeColor(catOf(n.cat).color)}"></span>${esc(n.title)}</div>`:""}
       ${n.body?`<div class="ns">${esc(n.body.slice(0,300))}</div>`:""}
       ${cks?`<ul class="cks">${cks}</ul>${n.check.length>6?`<div class="more">…還有 ${n.check.length-6} 項</div>`:""}`:""}
       ${!n.title&&!n.body&&!cks?'<div class="ns" style="color:var(--mute);font-weight:400">（空白便條）</div>':""}
@@ -714,53 +743,85 @@ $("nl").addEventListener("click",e=>{const ck=e.target.closest("[data-ck]");
   const b=e.target.closest("[data-id]");if(b)showNote(b.dataset.id)});
 function showNote(id){openNote=id;setTimeout(saveUI,0);$("notesView").classList.add("editing");renderNotes();renderEditor()}
 function newNote(date){const n={id:uid("n"),title:"",body:"",cat:filter!=="all"?filter:root.cats[0].id,pin:false,date:date||"",check:[],imgs:[],upd:Date.now()};
-  root.notes.push(n);persist("n:"+n.id);showNote(n.id);setTimeout(()=>{const t=document.querySelector(".ned .ttl");if(t)t.focus()},50)}
+  root.notes.push(n);persist("n:"+n.id);showNote(n.id);setTimeout(()=>{const t=$("nBody");if(t)t.focus()},50)}
 $("newNote").addEventListener("click",()=>newNote(""));
-$("newTodo").addEventListener("click",()=>{newNote("");const n=noteById(openNote);if(n){n.title="待辦清單";persist("n:"+n.id);renderNotesListOnly();renderEditor()}setTimeout(()=>{const t=$("nCkIn");if(t)t.focus()},80)});
+$("newTodo").addEventListener("click",()=>{newNote("");nUI={pal:false,date:false,todo:true,doneOpen:false,id:openNote};renderEditor();setTimeout(()=>{const t=$("nCkIn");if(t)t.focus()},80)});
 const noteById=id=>root.notes.find(n=>n.id===id);
 function captureNote(){const n=noteById(openNote),t=$("nTitle"),b=$("nBody");if(!n||!t||!b)return;
   if(t.value!==n.title||b.value!==n.body){n.title=t.value;n.body=b.value;n.upd=Date.now();persist("n:"+n.id)}}
 function editNote(id,fn,rerender){const n=noteById(id);if(!n)return;fn(n);n.upd=Date.now();persist("n:"+id);renderNotesListOnly();if(rerender)renderEditor()}
 function renderNotesListOnly(){const a=document.activeElement;renderNotes(true);if(a&&document.contains(a))a.focus()}
+let nUI={pal:false,date:false,todo:false,doneOpen:false,id:null};
+function noteEmpty(n){return n&&!n.title.trim()&&!n.body.trim()&&!n.check.length&&!n.imgs.length}
+function leaveNote(){captureNote();const n=noteById(openNote);
+  if(noteEmpty(n)){root.notes.splice(root.notes.indexOf(n),1);persist("n:"+n.id)}
+  openNote=null;$("notesView").classList.remove("editing");renderNotes();saveUI()}
+function growBody(){const b=$("nBody");if(b){const mn=$("nCk")?44:160;b.style.height="auto";b.style.height=Math.max(mn,b.scrollHeight)+"px"}}
 function renderEditor(){const ed=$("ned"),n=noteById(openNote);
-  const fa=document.activeElement,keepId=fa&&ed.contains(fa)&&(fa.id==="nTitle"||fa.id==="nBody")?fa.id:null,keepPos=keepId?fa.selectionStart:null;
-  if(!n){$("notesView").classList.remove("editing");ed.innerHTML='<p class="empty">選一則記事，或按「新增記事」。</p>';return}
-  ed.innerHTML=`<button class="btn back" id="nBack">‹ 回記事列表</button>
-    <input class="ttl" id="nTitle" placeholder="標題" value="${esc(n.title)}" aria-label="標題">
-    <div class="meta">
-      <select id="nCat" aria-label="分類">${catOptions(catId(n.cat))}</select>
-      <button class="btn" id="nPin" aria-pressed="${!!n.pin}">${n.pin?"已釘選":"釘選"}</button>
-      <label style="font-size:14px;color:var(--mute)">連到日期 <input type="date" id="nDate" value="${esc(n.date||"")}"></label>
-      ${n.date?'<button class="btn" id="nDateClr">取消日期</button>':""}
-      <span class="grow"></span><button class="btn danger" id="nDel">刪除記事</button></div>
-    <div class="ncol">便條顏色 ${BGS.map(([b,nm])=>`<button class="sw${b?" bg-"+b:""}" data-ncol="${b}" style="${b?"background:var(--bgc)":""}" aria-label="${nm}" aria-pressed="${(n.color||"")===b}">${b?"":"白"}</button>`).join("")}</div>
-    <textarea id="nBody" placeholder="寫點什麼…" aria-label="內容">${esc(n.body)}</textarea>
-    <h3>待辦清單</h3>
-    <ul class="ck" id="nCk">${n.check.map((c,i)=>`<li class="${c.d?"done":""}" data-i="${i}"><input type="checkbox" ${c.d?"checked":""} aria-label="完成">
-      <input type="text" value="${esc(c.t)}" aria-label="清單項目 ${i+1}"><button class="mini" data-del="${i}" aria-label="刪除">✕</button></li>`).join("")}</ul>
-    <form class="ckadd" id="nCkAdd"><input id="nCkIn" placeholder="新增待辦，按 Enter" autocomplete="off" aria-label="新增清單項目"><button class="btn" type="submit">新增</button></form>
-    <h3>照片</h3>
-    <div class="photos" id="nPh">${n.imgs.map(id=>`<button data-img="${esc(id)}" aria-label="看照片">載入中…</button>`).join("")}
-      <label>＋ 加入照片<input type="file" id="nFile" accept="image/*" multiple hidden></label></div>`;
-  for(const id of n.imgs)loadThumb(id);
-  if(keepId){const el=$(keepId);if(el){el.focus({preventScroll:true});try{el.setSelectionRange(keepPos,keepPos)}catch(e){}}}}
+  const fa=document.activeElement,keepId=fa&&ed.contains(fa)&&(fa.id==="nTitle"||fa.id==="nBody"||fa.id==="nCkIn")?fa.id:null,keepPos=keepId?fa.selectionStart:null;
+  const keepCk=fa&&fa.closest&&fa.closest("#nCk li")?fa.closest("#nCk li").dataset.i:null;
+  if(!n){$("notesView").classList.remove("editing");ed.innerHTML='<p class="empty">選一張便條，或按「＋ 便條」。</p>';return}
+  if(nUI.id!==n.id)nUI={pal:false,date:false,todo:n.check.length>0,doneOpen:false,id:n.id};
+  const col=/^[yknsve]$/.test(n.color||"")?" bg-"+n.color:"";
+  const undone=n.check.map((c,i)=>({c,i})).filter(x=>!x.c.d),done=n.check.map((c,i)=>({c,i})).filter(x=>x.c.d);
+  const ckLi=({c,i})=>`<li class="${c.d?"done":""}" data-i="${i}"><input type="checkbox" ${c.d?"checked":""} aria-label="完成">
+      <input type="text" value="${esc(c.t)}" aria-label="待辦 ${i+1}" enterkeyhint="next"><button class="mini" data-del="${i}" aria-label="刪除這項">✕</button></li>`;
+  const showTodo=nUI.todo||n.check.length>0;
+  const chips=[n.date?`📅 ${esc(fmtDate(n.date))}`:"",root.cats.length>1?`${esc(catOf(n.cat).name)}`:"",n.pin?"📌 已釘選":""].filter(Boolean);
+  ed.innerHTML=`<div class="ned2">
+    <div class="ntop"><button class="nback" id="nBack" aria-label="回記事本">‹ 記事本</button><span class="saved" id="nSaved">${n.upd?"已自動儲存":""}</span><button class="ndone" id="nDone">完成</button></div>
+    <div class="paper${col}">
+      ${chips.length?`<div class="nchips">${chips.map(c=>`<span>${c}</span>`).join("")}</div>`:""}
+      <input class="ttl" id="nTitle" placeholder="標題（可不填）" value="${esc(n.title)}" aria-label="標題" enterkeyhint="next">
+      ${showTodo?"":`<textarea id="nBody" placeholder="寫點什麼…" aria-label="內容">${esc(n.body)}</textarea>`}
+      ${showTodo?`<ul class="ck" id="nCk">${undone.map(ckLi).join("")}</ul>
+      <form class="ckadd" id="nCkAdd"><span class="plus">＋</span><input id="nCkIn" placeholder="新增待辦" autocomplete="off" aria-label="新增待辦" enterkeyhint="done"></form>
+      ${done.length?`<button class="donehd" id="nDoneTg" type="button">${nUI.doneOpen?"▾":"▸"} 已完成 ${done.length} 項</button>${nUI.doneOpen?`<ul class="ck" id="nCk2">${done.map(ckLi).join("")}</ul>`:""}`:""}
+      <textarea id="nBody" placeholder="備註（可不填）" aria-label="備註" style="font-size:15px;margin-top:4px">${esc(n.body)}</textarea>`:""}
+      ${n.imgs.length?`<div class="photos" id="nPh">${n.imgs.map(id=>`<button data-img="${esc(id)}" aria-label="看照片">載入中…</button>`).join("")}</div>`:""}
+    </div>
+    <div class="ntools">
+      <button class="tb" id="nTodoBtn" aria-pressed="${showTodo}">☑︎ 待辦</button>
+      <label class="tb">📷 照片<input type="file" id="nFile" accept="image/*" multiple hidden></label>
+      <button class="tb" id="nColBtn" aria-pressed="${nUI.pal}">🎨 顏色</button>
+      <button class="tb" id="nPin" aria-pressed="${!!n.pin}">📌 ${n.pin?"已釘選":"釘選"}</button>
+      <button class="tb" id="nDateBtn" aria-pressed="${nUI.date}">📅 ${n.date?"日期":"連到日期"}</button>
+      <button class="tb danger" id="nDel">🗑 刪除</button>
+    </div>
+    ${nUI.pal?`<div class="npane ncol">便條顏色 ${BGS.map(([b,nm])=>`<button class="sw${b?" bg-"+b:""}" data-ncol="${b}" style="${b?"background:var(--bgc)":""}" aria-label="${nm}" aria-pressed="${(n.color||"")===b}">${b?"":"白"}</button>`).join("")}</div>`:""}
+    ${nUI.date?`<div class="npane">連到日期 <input type="date" id="nDate" value="${esc(n.date||"")}">${n.date?'<button class="btn" id="nDateClr">取消日期</button>':""}${root.cats.length>1?` · 放在 <select id="nCat" aria-label="分類">${catOptions(catId(n.cat))}</select>`:""}</div>`:""}
+  </div>`;
+  for(const id of n.imgs)loadThumb(id);growBody();
+  if(keepId){const el=$(keepId);if(el){el.focus({preventScroll:true});try{el.setSelectionRange(keepPos,keepPos)}catch(e){}}}
+  else if(keepCk!=null){const el=document.querySelector(`#ned li[data-i="${keepCk}"] input[type=text]`);if(el)el.focus({preventScroll:true})}}
 $("ned").addEventListener("input",e=>{const id=openNote;
   if(e.target.id==="nTitle")editNote(id,n=>{n.title=e.target.value});
   if(e.target.id==="nBody")editNote(id,n=>{n.body=e.target.value});
-  const li=e.target.closest("#nCk li");if(li&&e.target.type==="text"){const i=+li.dataset.i;editNote(id,n=>{if(n.check[i])n.check[i]={...n.check[i],t:e.target.value}})}});
-$("ned").addEventListener("compositionend",e=>{if(e.target.id==="nTitle"||e.target.id==="nBody"||e.target.closest("#nCk li"))e.target.dispatchEvent(new Event("input",{bubbles:true}))});
+  if(e.target.id==="nBody")growBody();
+  const li=e.target.closest("#nCk li,#nCk2 li");if(li&&e.target.type==="text"){const i=+li.dataset.i;editNote(id,n=>{if(n.check[i])n.check[i]={...n.check[i],t:e.target.value}})}
+  const sv=$("nSaved");if(sv)sv.textContent="已自動儲存"});
+$("ned").addEventListener("keydown",e=>{const li=e.target.closest&&e.target.closest("#nCk li,#nCk2 li");
+  if(e.target.id==="nTitle"&&e.key==="Enter"&&!e.isComposing){e.preventDefault();($("nCkIn")||$("nBody")).focus()}
+  if(!li||e.target.type!=="text"||e.isComposing)return;
+  if(e.key==="Enter"){e.preventDefault();const x=$("nCkIn");if(x)x.focus()}
+  if(e.key==="Backspace"&&!e.target.value){e.preventDefault();const i=+li.dataset.i;editNote(openNote,n=>{n.check.splice(i,1)},true);setTimeout(()=>{const x=$("nCkIn");if(x)x.focus()},20)}});
+$("ned").addEventListener("compositionend",e=>{if(e.target.id==="nTitle"||e.target.id==="nBody"||e.target.closest("#nCk li,#nCk2 li"))e.target.dispatchEvent(new Event("input",{bubbles:true}))});
 $("ned").addEventListener("focusout",e=>{if(e.target.id==="nTitle"||e.target.id==="nBody")captureNote()});
 $("ned").addEventListener("change",e=>{const id=openNote;
   if(e.target.id==="nCat")editNote(id,n=>{n.cat=e.target.value});
   if(e.target.id==="nDate")editNote(id,n=>{n.date=e.target.value||""},true);
   if(e.target.id==="nFile"){addPhotos(id,[...e.target.files]);e.target.value=""}
-  const li=e.target.closest("#nCk li");if(li&&e.target.type==="checkbox"){const i=+li.dataset.i;editNote(id,n=>{n.check[i]={...n.check[i],d:e.target.checked}},true)}});
+  const li=e.target.closest("#nCk li,#nCk2 li");if(li&&e.target.type==="checkbox"){captureNote();const i=+li.dataset.i;editNote(id,n=>{n.check[i]={...n.check[i],d:e.target.checked}},true)}});
 $("ned").addEventListener("click",e=>{const id=openNote,t=e.target;
-  if(t.id==="nBack"){captureNote();openNote=null;$("notesView").classList.remove("editing");renderNotes();saveUI();return}
-  if(t.id==="nPin")editNote(id,n=>{n.pin=!n.pin},true);
+  if(t.id==="nBack"||t.id==="nDone"){leaveNote();return}
+  if(t.id==="nTodoBtn"){captureNote();nUI.todo=true;renderEditor();setTimeout(()=>{const x=$("nCkIn");if(x)x.focus()},30);return}
+  if(t.id==="nColBtn"){captureNote();nUI.pal=!nUI.pal;renderEditor();return}
+  if(t.id==="nDateBtn"){captureNote();nUI.date=!nUI.date;renderEditor();return}
+  if(t.id==="nDoneTg"){captureNote();nUI.doneOpen=!nUI.doneOpen;renderEditor();return}
+  if(t.id==="nPin"){captureNote();editNote(id,n=>{n.pin=!n.pin},true)}
   if(t.dataset&&t.dataset.ncol!=null){captureNote();const v=t.dataset.ncol;editNote(id,n=>{if(v)n.color=v;else delete n.color},true);return}
   if(t.id==="nDateClr")editNote(id,n=>{n.date=""},true);
-  if(t.dataset&&t.dataset.del!=null){const i=+t.dataset.del;editNote(id,n=>{n.check.splice(i,1)},true)}
+  if(t.dataset&&t.dataset.del!=null){captureNote();const i=+t.dataset.del;editNote(id,n=>{n.check.splice(i,1)},true)}
   if(t.id==="nDel"){const n=noteById(id),idx=root.notes.indexOf(n);root.notes.splice(idx,1);persist("n:"+id);openNote=null;$("notesView").classList.remove("editing");renderNotes();
     const timer=setTimeout(()=>{for(const im of n.imgs)api("delFile",{name:im}).catch(()=>{})},8000);
     toast("已刪除記事",()=>{clearTimeout(timer);root.notes.push(n);persist("n:"+id);showNote(id)})}
