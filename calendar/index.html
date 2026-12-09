@@ -808,7 +808,7 @@ function growBody(){const b=$("nBody");if(b){const mn=$("nCk")?44:160;b.style.he
 function renderEditor(){const ed=$("ned"),n=noteById(openNote);
   const fa=document.activeElement,keepId=fa&&ed.contains(fa)&&(fa.id==="nTitle"||fa.id==="nBody"||fa.id==="nCkIn")?fa.id:null,keepPos=keepId?fa.selectionStart:null;
   const keepCk=fa&&fa.closest&&fa.closest("#nCk li")?fa.closest("#nCk li").dataset.i:null;
-  if(!n){$("notesView").classList.remove("editing");ed.innerHTML='<p class="empty">選一張便條，或按「＋ 便條」。</p>';return}
+  if(!n){$("notesView").classList.remove("editing");{const jc=jCat();ed.innerHTML=jc&&filter===jc.id?'<p class="empty">📔 點左邊任一篇日記來看，<br>或按「✏️ 寫今天的日記」開始寫。</p>':'<p class="empty">選一張便條，或按「＋ 便條」。</p>'}return}
   if(nUI.id!==n.id)nUI={pal:false,date:false,todo:n.check.length>0,doneOpen:false,id:n.id};
   const col=/^[yknsve]$/.test(n.color||"")?" bg-"+n.color:"";
   const undone=n.check.map((c,i)=>({c,i})).filter(x=>!x.c.d),done=n.check.map((c,i)=>({c,i})).filter(x=>x.c.d);
