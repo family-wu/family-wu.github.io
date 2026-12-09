@@ -975,6 +975,8 @@ function showGate(){setupMode=hello&&!hello.ready;
   $("gmsg").textContent=!hello?"連不上後台，請確認網路後重新整理":setupMode?"第一次使用：請設定一組只有你知道的密碼（至少 8 個字）。忘記密碼就打不開資料，請記好。":"請輸入密碼";
   $("pw2").style.display=setupMode?"block":"none";$("gobtn").textContent=setupMode?"設定密碼並開始使用":"打開";setTimeout(()=>$("pw").focus(),50)}
 async function enter(){$("gate").classList.add("off");refresh();await pull();await connectPcloud();showPcloudBtn();
+  window.annieDays=k=>(root.days[k]||[]).map((x,i)=>[i,x.t,x.d,(root.cats.find(q=>q.id===x.cat)||{}).name]);
+  window.annieSetDone=async(k,i,d)=>{const x=(root.days[k]||[])[i];if(!x)return false;x.d=!!d;dirty.add("d:"+k);refresh();await save();return true};
   window.annieImport=async(obj,cat,merge)=>{let n=0;const byName=x=>{const f=root.cats.find(q=>q.id===x||q.name===x);return f?f.id:catId(x)};const c=byName(cat);
     for(const k in obj){if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!Array.isArray(obj[k]))continue;
       const items=obj[k].filter(x=>x&&typeof x.t==="string").map(x=>({t:x.t,c:/^[wrgbop]$/.test(x.c)?x.c:"w",bg:/^[yknsve]$/.test(x.bg||"")?x.bg:"",d:!!x.d,cat:x.cat?byName(x.cat):c}));
