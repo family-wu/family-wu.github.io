@@ -850,11 +850,11 @@ function renderEditor(){const ed=$("ned"),n=noteById(openNote);
       <label class="tb">📷 照片<input type="file" id="nFile" accept="image/*" multiple hidden></label>
       <button class="tb" id="nColBtn" aria-pressed="${nUI.pal}">🎨 顏色</button>
       <button class="tb" id="nPin" aria-pressed="${!!n.pin}">📌 ${n.pin?"已釘選":"釘選"}</button>
-      <button class="tb" id="nDateBtn" aria-pressed="${nUI.date}">📅 ${isJ?"改日期":n.date?`排在 ${+n.date.slice(5,7)}/${+n.date.slice(8,10)}`:"排在哪一天"}</button>
+      <button class="tb" id="nDateBtn" aria-pressed="${nUI.date}">📅 ${isJ?"改日期":n.date?`安排在 ${+n.date.slice(5,7)}/${+n.date.slice(8,10)}`:"安排在哪一天"}</button>
       <button class="tb danger" id="nDel">🗑 刪除</button>
     </div>
     ${nUI.pal?`<div class="npane ncol">便條顏色 ${BGS.map(([b,nm])=>`<button class="sw${b?" bg-"+b:""}" data-ncol="${b}" style="${b?"background:var(--bgc)":""}" aria-label="${nm}" aria-pressed="${(n.color||"")===b}">${b?"":"白"}</button>`).join("")}</div>`:""}
-    ${nUI.date?`<div class="npane">${isJ?"日記日期":"排在哪一天（月曆那天會顯示）"} <input type="date" id="nDate" value="${esc(n.date||"")}">${n.date?'<button class="btn" id="nDateClr">取消日期</button>':""}${root.cats.length>1?` · 放在 <select id="nCat" aria-label="分類">${catOptions(catId(n.cat),true)}</select>`:""}</div>`:""}
+    ${nUI.date?`<div class="npane">${isJ?"日記日期":"安排在哪一天（月曆那天會顯示）"} <input type="date" id="nDate" value="${esc(n.date||"")}">${n.date?'<button class="btn" id="nDateClr">取消日期</button>':""}${root.cats.length>1?` · 放在 <select id="nCat" aria-label="分類">${catOptions(catId(n.cat),true)}</select>`:""}</div>`:""}
   </div>`;
   for(const id of n.imgs)loadThumb(id);growBody();
   if(keepId){const el=$(keepId);if(el){el.focus({preventScroll:true});try{el.setSelectionRange(keepPos,keepPos)}catch(e){}}}
