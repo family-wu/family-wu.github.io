@@ -215,6 +215,10 @@ button{cursor:pointer}
 .ck input[type=text]{flex:1;height:38px;border:1px solid transparent;border-radius:7px;background:transparent;padding:0 8px;font-size:16px}
 .ck input[type=text]:hover,.ck input[type=text]:focus{border-color:var(--line);background:var(--panel)}
 .ck li.done input[type=text]{text-decoration:line-through;opacity:.55}
+.ck input[type=text].c-r,.ck input[type=text].c-g,.ck input[type=text].c-b,.ck input[type=text].c-o,.ck input[type=text].c-p{font-weight:600}
+.ccdot{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);padding:0;cursor:pointer;font-size:11px;line-height:1;color:#fff}
+.cd-w{background:var(--panel);color:var(--ink)}.cd-r{background:var(--r);border-color:var(--r)}.cd-g{background:var(--g);border-color:var(--g)}.cd-b{background:var(--b);border-color:var(--b)}.cd-o{background:var(--o);border-color:var(--o)}.cd-p{background:var(--p);border-color:var(--p)}
+.ck li.ckpal{gap:12px;padding:4px 0 8px 56px}.ck li.ckpal .ccdot{width:30px;height:30px;font-size:15px}
 .ckmeta{font-size:13px;color:var(--mute);margin:6px 0 2px}.ckmeta .lk{background:none;border:0;padding:0;color:var(--gold);font-size:13px;text-decoration:underline;cursor:pointer}
 .ckadd{display:flex;gap:8px;margin-top:6px}
 .ckadd input{flex:1;height:40px;border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:0 10px;font-size:16px}
@@ -766,7 +770,7 @@ function renderNotes(fromRemote){const q=$("q").value.trim();const jc=jCat();
   $("nl").classList.remove("jl");
   const jban=(filter==="all"&&!q&&jc)?(()=>{const js=root.notes.filter(n=>n.cat===jc.id),t=key(new Date()),wrote=js.some(n=>n.date===t&&(n.body.trim()||n.title.trim()));return`<li class="jban"><button data-jgo="1"><span style="font-size:26px">📔</span><span><b>日記</b><small>共 ${js.length} 篇 · ${wrote?"今天已經寫了":"今天還沒寫"}</small></span><span class="go">${wrote?"看日記 ›":"寫今天的日記 ›"}</span></button></li>`})():"";
   $("nl").innerHTML=jban+(list.length?list.map((n,ix)=>{const sec=pinN&&ix===0?'<li class="sec">📌 釘選</li>':pinN&&ix===pinN?'<li class="sec">其他</li>':"";const done=n.check.filter(c=>c.d).length,col=/^[yknsve]$/.test(n.color||"")?" bg-"+n.color:"";
-    const cks=n.check.map((c,i)=>({c,i})).slice(0,8).map(({c,i})=>`<li class="${c.d?"d":""}"><span class="box" data-ck="${i}" data-nid="${esc(n.id)}" role="checkbox" aria-checked="${!!c.d}" aria-label="勾選">${c.d?"✓":""}</span><span>${esc(c.t)}</span></li>`).join("");
+    const cks=n.check.map((c,i)=>({c,i})).slice(0,8).map(({c,i})=>`<li class="${c.d?"d":""}"><span class="box" data-ck="${i}" data-nid="${esc(n.id)}" role="checkbox" aria-checked="${!!c.d}" aria-label="勾選">${c.d?"✓":""}</span><span class="c-${/^[rgbop]$/.test(c.c||"")?c.c:"w"}">${esc(c.t)}</span></li>`).join("");
     return`${sec}<li class="card${col}"><button data-id="${esc(n.id)}" aria-current="${n.id===openNote}">
       ${n.title?`<div class="nt"><span class="cdot" style="background:${safeColor(catOf(n.cat).color)}"></span>${esc(n.title)}</div>`:""}
       ${n.body?`<div class="ns">${esc(n.body.slice(0,300))}</div>`:""}
@@ -828,8 +832,9 @@ function renderEditor(){const ed=$("ned"),n=noteById(openNote);
   if(nUI.id!==n.id)nUI={pal:false,date:false,todo:n.check.length>0,doneOpen:false,id:n.id};
   const col=/^[yknsve]$/.test(n.color||"")?" bg-"+n.color:"";
   const undone=n.check.map((c,i)=>({c,i})).filter(x=>!x.c.d),done=n.check.map((c,i)=>({c,i})).filter(x=>x.c.d);
-  const ckLi=({c,i})=>`<li class="${c.d?"done":""}" data-i="${i}"><input type="checkbox" ${c.d?"checked":""} aria-label="完成">
-      <input type="text" value="${esc(c.t)}" aria-label="待辦 ${i+1}" enterkeyhint="next"><button class="mini" data-del="${i}" aria-label="刪除這項">✕</button></li>`;
+  const ckLi=({c,i})=>{const cc=/^[rgbop]$/.test(c.c||"")?c.c:"w";return`<li class="${c.d?"done":""}" data-i="${i}"><input type="checkbox" ${c.d?"checked":""} aria-label="完成">
+      <button type="button" class="ccdot cd-${cc}" data-cc="${i}" aria-label="選這項的顏色（目前：${COLORS.find(x=>x[0]===cc)[1]}）" aria-expanded="${nUI.cpk===i}"></button>
+      <input type="text" class="c-${cc}" value="${esc(c.t)}" aria-label="待辦 ${i+1}" enterkeyhint="next"><button class="mini" data-del="${i}" aria-label="刪除這項">✕</button></li>${nUI.cpk===i?`<li class="ckpal" role="group" aria-label="選顏色">${COLORS.map(([k,nm])=>`<button type="button" class="ccdot cd-${k}" data-setc="${k}" data-ci="${i}" aria-pressed="${k===cc}" title="${nm}">${k===cc?"✓":""}</button>`).join("")}</li>`:""}`};
   const showTodo=nUI.todo||n.check.length>0;
   const isJ=isJNote(n);
   const chips=isJ?[n.date?`📔 ${esc(jLong(n.date))}`:"📔 日記"]:[n.date?`📅 ${esc(fmtDate(n.date))}`:"",root.cats.length>1?`${esc(catOf(n.cat).name)}`:"",n.pin?"📌 已釘選":""].filter(Boolean);
@@ -886,6 +891,8 @@ $("ned").addEventListener("click",e=>{const id=openNote,t=e.target;
     nUI.todo=true;renderEditor();setTimeout(()=>{const x=$("nCkIn");if(x)x.focus()},30);return}
   if(t.id==="nToText"){captureNote();editNote(id,n=>{const tx=n.check.map(c=>(c.d?"✔ ":"")+c.t).join("\n");n.body=n.body.trim()?tx+"\n"+n.body:tx;n.check=[]},true);nUI.todo=false;renderEditor();return}
   if(t.id==="nClrDone"){captureNote();editNote(id,n=>{n.check=n.check.filter(c=>!c.d)},true);renderEditor();return}
+  {const dot=t.closest("[data-cc]");if(dot){captureNote();const i=+dot.dataset.cc;nUI.cpk=nUI.cpk===i?null:i;renderEditor();return}
+   const sc=t.closest("[data-setc]");if(sc){captureNote();const i=+sc.dataset.ci,v=sc.dataset.setc;nUI.cpk=null;editNote(id,n=>{if(n.check[i]){const o={...n.check[i]};if(v==="w")delete o.c;else o.c=v;n.check[i]=o}},true);return}}
   if(t.id==="nColBtn"){captureNote();nUI.pal=!nUI.pal;renderEditor();return}
   if(t.id==="nDateBtn"){captureNote();nUI.date=!nUI.date;renderEditor();return}
   if(t.id==="nDoneTg"){captureNote();nUI.doneOpen=!nUI.doneOpen;renderEditor();return}
