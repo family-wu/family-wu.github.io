@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-11-0100">
+<meta name="build" content="2026-12-11-0110">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -162,8 +162,9 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
 #viewer{background:#1c1311}
 .varr{position:absolute;top:50%;transform:translateY(-50%);width:58px;height:58px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:44px;line-height:52px;cursor:pointer;padding:0}
 .varr.l{left:6px}.varr.r{right:6px}.varr:disabled{display:none}
-.vtog{display:grid;grid-template-columns:.8fr 1fr 1fr;gap:8px;margin-top:4px}.vfav[aria-pressed=true]{background:#fff3c4;border-color:#d9a400;color:#7a5600}
+.vtog{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-top:4px}.vfav[aria-pressed=true]{background:#fff3c4;border-color:#d9a400;color:#7a5600}
 .vtog .btn{width:100%;min-height:52px;font-size:.9rem;padding:6px 2px;white-space:nowrap}
+.vtog .likeb[aria-pressed=true]{background:#ffe3e3;border-color:#e0707a}
 .vtog .btn[aria-expanded=true]{background:#ffe3d6;border-color:var(--coral)}
 #vcmt:not([hidden]){margin:10px 0 0}
 #viewer.full .view-info,#viewer.full .vtop,#viewer.full .varr{display:none}
@@ -348,7 +349,7 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
     <p id="vcap"></p>
     <button class="capb" id="vcapb">✏️ 寫一句說明</button>
     <p class="ppl" id="vppl"></p>
-    <div class="vtog"><button class="btn vfav" id="vfav" aria-pressed="false">☆ 收藏</button><button class="btn" id="vtc" aria-expanded="false">💬 讚・留言</button><button class="btn" id="vtm" aria-expanded="false">⋯ 更多功能</button></div>
+    <div class="vtog"><button class="btn vfav" id="vfav" aria-pressed="false">☆ 收藏</button><button class="btn likeb" id="vlike" aria-pressed="false">🤍 讚</button><button class="btn" id="vtc" aria-expanded="false">💬 留言</button><button class="btn" id="vtm" aria-expanded="false">⋯ 更多</button></div>
     <div class="cmts" id="vcmt" hidden></div>
     <div class="extra" id="vext" hidden>
       <a class="btn" id="vdown" target="_blank" rel="noopener">下載</a>
@@ -851,18 +852,20 @@ $('scanBtn').onclick=function(){if(!A)return;var todo=D.photos.filter(function(p
 /* ---------- 照片留言、按讚 ---------- */
 function showComments(p){var cs=(D.comments||[]).filter(function(c){return c.p===p.id}),likes=cs.filter(function(c){return c.like}),notes=cs.filter(function(c){return!c.like}).sort(function(a,b){return a.at-b.at});
   var mine=likes.some(function(l){return l.by===me()});
-  var h='<div class="lrow"><button class="btn likeb" id="vlike" aria-pressed="'+mine+'">'+(mine?'❤️':'🤍')+' 讚'+(likes.length?' '+likes.length:'')+'</button>'+(likes.length?'<small>'+esc(likes.map(function(l){return l.by}).join('、'))+'</small>':'')+'</div>';
+  var lb=$('vlike');lb.setAttribute('aria-pressed',mine);lb.disabled=false;lb.textContent=(mine?'❤️':'🤍')+' 讚'+(likes.length?' '+likes.length:'');
+  var h=likes.length?'<div class="lrow"><small>❤️ '+esc(likes.map(function(l){return l.by}).join('、'))+' 按了讚</small></div>':'';
   if(notes.length)h+='<div class="clist">'+notes.map(function(c){return'<div class="cm"><b>'+esc(c.by||'家人')+'</b>'+esc(c.text)+'<small>'+esc(new Date(c.at).toLocaleDateString('zh-TW'))+(c.by===me()?' <button data-dc="'+esc(c.id)+'">刪除</button>':'')+'</small></div>'}).join('')+'</div>';
   h+='<div class="crow"><input id="vcin" maxlength="300" placeholder="💬 寫一句話…" enterkeyhint="send"><button class="btn main" id="vcsend">送出</button></div>';
   $('vcmt').innerHTML=h;
-  $('vtc').textContent='💬 讚・留言'+(likes.length||notes.length?'（'+(likes.length?'❤️'+likes.length:'')+(likes.length&&notes.length?' ':'')+(notes.length?'💬'+notes.length:'')+'）':'')}
+  $('vtc').textContent='💬 留言'+(notes.length?' '+notes.length:'')}
 function sendComment(){var p=list[cur],t=($('vcin').value||'').trim();if(!p||!t)return;$('vcsend').disabled=true;
   whoAmI(function(who){api('addComment',p.id,t,who).then(function(r){D.comments=D.comments||[];D.comments.push({id:r.id,p:p.id,text:t,by:r.by||who,at:Date.now()});showComments(p)},function(e){$('vcsend').disabled=false;if(e.code!=='auth')done('沒有送出成功，請再試一次')})})}
 $('vcmt').addEventListener('click',function(e){var p=list[cur];if(!p)return;var b;
-  if(e.target.closest('#vlike')){e.target.closest('#vlike').disabled=true;whoAmI(function(who){api('toggleLike',p.id,who).then(function(r){D.comments=D.comments||[];var me2=r||who||me();
-    if(r)D.comments.push({id:'l'+Date.now(),p:p.id,by:me2,like:true,at:Date.now()});else D.comments=D.comments.filter(function(c){return!(c.p===p.id&&c.like&&c.by===(who||me()))});showComments(p)},function(){showComments(p)})});return}
   if(e.target.closest('#vcsend')){sendComment();return}
   if((b=e.target.closest('[data-dc]'))){var id=b.dataset.dc;ask('要刪除這則留言嗎？','刪除',function(){api('deleteComment',id).then(function(){D.comments=D.comments.filter(function(c){return c.id!==id});showComments(p)},function(){done('沒有刪除成功，請再試一次')})})}});
+$('vlike').addEventListener('click',function(e){var p=list[cur];if(!p)return;
+  {$('vlike').disabled=true;whoAmI(function(who){api('toggleLike',p.id,who).then(function(r){D.comments=D.comments||[];var me2=r||who||me();
+    if(r)D.comments.push({id:'l'+Date.now(),p:p.id,by:me2,like:true,at:Date.now()});else D.comments=D.comments.filter(function(c){return!(c.p===p.id&&c.like&&c.by===(who||me()))});showComments(p)},function(){showComments(p)})})}});
 $('vcmt').addEventListener('keydown',function(e){if(e.target.id==='vcin'&&e.key==='Enter'&&!e.isComposing){e.preventDefault();sendComment()}});
 
 /* ---------- 留言 ---------- */
