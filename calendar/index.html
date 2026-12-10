@@ -112,6 +112,8 @@ button{cursor:pointer}
 .dn{display:flex;gap:6px;align-items:baseline;font-size:14px;color:var(--gold);flex-wrap:wrap}
 .dn b{font-weight:700}.dn span{font-size:13px}
 .dn .term{color:var(--term)}.dn .fest{color:var(--fest)}
+.dn .hol{font-size:11px;font-weight:700;color:#fff;background:#e5484d;border-radius:5px;padding:0 4px;line-height:1.5}
+.day.off .dnum{color:#e5484d}
 .dn .nb{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-inline-start:auto}
 .day ol{margin:3px 0 0;padding:0;list-style:none;font-size:13.5px;line-height:1.4}
 .day li{overflow-wrap:anywhere}
@@ -489,7 +491,19 @@ function terms(y){if(termCache[y])return termCache[y];const out={};let prev=sunL
 /* 節日（台灣常用） */
 const SOLAR={"1-1":"元旦","2-14":"情人節","2-28":"和平紀念日","3-8":"婦女節","4-4":"兒童節","5-1":"勞動節","8-8":"父親節","9-28":"教師節","10-10":"國慶日","10-25":"光復節","10-31":"萬聖節","12-24":"平安夜","12-25":"聖誕節"};
 const LUNAR={"1-1":"春節","1-15":"元宵節","5-5":"端午節","7-7":"七夕","7-15":"中元節","8-15":"中秋節","9-9":"重陽節","12-8":"臘八"};
-function fest(d,l){const m=d.getMonth()+1,dd=d.getDate();
+/* 台灣政府行政機關辦公日曆表（人事行政總處公告）：放假日 */
+const HOL={
+  "2027-01-01":"開國紀念日","2027-01-02":"連假","2027-01-03":"連假",
+  "2027-02-04":"小年夜","2027-02-05":"除夕","2027-02-06":"春節","2027-02-07":"春節","2027-02-08":"春節","2027-02-09":"補假","2027-02-10":"補假",
+  "2027-02-27":"連假","2027-02-28":"和平紀念日","2027-03-01":"補假",
+  "2027-04-03":"連假","2027-04-04":"兒童節","2027-04-05":"清明節","2027-04-06":"補假",
+  "2027-04-30":"補假","2027-05-01":"勞動節","2027-05-02":"連假",
+  "2027-06-09":"端午節","2027-09-15":"中秋節","2027-09-28":"教師節",
+  "2027-10-09":"連假","2027-10-10":"國慶日","2027-10-11":"補假",
+  "2027-10-23":"連假","2027-10-24":"連假","2027-10-25":"光復節",
+  "2027-12-24":"補假","2027-12-25":"行憲紀念日","2027-12-26":"連假","2027-12-31":"補假"};
+const holOf=k=>HOL[k]||"";
+function fest(d,l){const m=d.getMonth()+1,dd=d.getDate();{const h=HOL[key(d)];if(h&&h!=="連假"&&h!=="補假")return h}
   if(m===5&&d.getDay()===0&&dd>7&&dd<=14)return"母親節";
   if(l&&!l.leap&&LUNAR[l.mo+"-"+l.dy])return LUNAR[l.mo+"-"+l.dy];
   const t=new Date(d);t.setDate(dd+1);const ln=lunar(t);if(ln&&ln.mo===1&&ln.dy===1&&!ln.leap)return"除夕";
@@ -606,11 +620,12 @@ function render(){
       let sub=fs?`<span class="fest">${esc(fs)}</span>`:tm?`<span class="term">${esc(tm)}</span>`:l?`<span>${esc(l.dy===1?l.mName:l.dName)}</span>`:"";
       if(fs&&tm)sub+=`<span class="term">${esc(tm)}</span>`;
       if(i===0&&!fs&&!tm)sub=`<span class="wkm">${isoWeek(d)}周</span>`+sub;
+      const ho=holOf(k);if(ho)sub+=`<span class="hol" title="放假：${esc(ho)}">${ho==="補假"?"補假":"休"}</span>`;
       if(nByDate[k])sub+=`<span class="nb">記 ${nByDate[k]}</span>`;
       const list=(root.days[k]||[]).filter(show);
       const items=list.map((it,j)=>{const hit=!q||it.t.toLowerCase().includes(q);
         return`<li class="chip-i c-${esc(it.c||"w")}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}${it.d?" done":""}${hit?"":" dim"}${many?" cl":""}" style="--cat:${safeColor(catOf(it.cat).color)}"><span class="no">${j+1}. </span>${it.rem&&!it.d?'<span class="rb" aria-label="秘書查得到">🔔</span>':""}${esc(it.t)}</li>`}).join("");
-      h+=`<div class="day${d.getMonth()!==m?" out":""}${k===tk?" today":""}${k===selKey?" sel":""}${dbgOf(k)?" dbg bg-"+dbgOf(k):""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
+      h+=`<div class="day${holOf(k)?" off":""}${d.getMonth()!==m?" out":""}${k===tk?" today":""}${k===selKey?" sel":""}${dbgOf(k)?" dbg bg-"+dbgOf(k):""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
         <div class="dn"><b class="dnum">${d.getDate()}</b>${sub}</div>${items?`<ol>${items}</ol>`:""}</div>`}}
   $("grid").innerHTML=h;
   if(q){let n=0;for(const k in root.days)for(const it of root.days[k])if(show(it)&&it.t.toLowerCase().includes(q))n++;
@@ -623,7 +638,7 @@ function render(){
 function catOptions(sel,all){return (all?root.cats:calCats()).map(c=>`<option value="${esc(c.id)}"${c.id===sel?" selected":""}>${esc(c.name)}</option>`).join("")}
 function openDay(k){openKey=k;selKey=k;setTimeout(syncDayBg,0);const d=fromKey(k),l=lunar(d),tm=terms(d.getFullYear())[k],fs=fest(d,l);
   $("shTitle").textContent=`${d.getMonth()+1}月${d.getDate()}日 星期${WD[(d.getDay()+6)%7]}`;
-  $("shSub").textContent=[l?`農曆${l.mName}${l.dName}`:"",fs,tm].filter(Boolean).join(" · ");
+  $("shSub").textContent=[l?`農曆${l.mName}${l.dName}`:"",fs,tm,holOf(k)?`🏖 放假${holOf(k)==="補假"?"（補假）":holOf(k)==="連假"?"（連假）":""}`:""].filter(Boolean).join(" · ");
   addCatSel=filter!=="all"?filter:(addCatSel&&calCats().some(c=>c.id===addCatSel)?addCatSel:calCats()[0].id);
   if($("qList").contains(document.activeElement))document.activeElement.blur();lastRow=null;
   renderItems();renderQuick();$("sheet").classList.add("on");$("veil").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
