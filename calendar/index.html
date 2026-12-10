@@ -848,7 +848,7 @@ function renderEditor(){const ed=$("ned"),n=noteById(openNote);
     <div class="ntools">
       <button class="tb" id="nTodoBtn" aria-pressed="${showTodo}" title="${showTodo?"按一下改成純文字":"按一下改成可勾選的待辦"}">☑︎ 待辦${showTodo?"：開":"：關"}</button>
       <label class="tb">📷 照片<input type="file" id="nFile" accept="image/*" multiple hidden></label>
-      <button class="tb" id="nColBtn" aria-pressed="${nUI.pal}">🎨 顏色</button>
+      <button class="tb" id="nColBtn" aria-pressed="${nUI.pal}">🎨 便條顏色</button>
       <button class="tb" id="nPin" aria-pressed="${!!n.pin}">📌 ${n.pin?"已釘選":"釘選"}</button>
       <button class="tb" id="nDateBtn" aria-pressed="${nUI.date}">📅 ${isJ?"改日期":n.date?`安排在 ${+n.date.slice(5,7)}/${+n.date.slice(8,10)}`:"安排在哪一天"}</button>
       <button class="tb danger" id="nDel">🗑 刪除</button>
