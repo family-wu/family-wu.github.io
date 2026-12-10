@@ -830,6 +830,7 @@ function newNote(date){const n={id:uid("n"),title:"",body:"",cat:filter!=="all"?
   root.notes.push(n);persist("n:"+n.id);showNote(n.id);setTimeout(()=>{const t=$("nBody");if(t)t.focus()},50)}
 const noteById=id=>root.notes.find(n=>n.id===id);
 function captureNote(){const n=noteById(openNote),t=$("nTitle"),b=$("nBody");if(!n||!t||!b)return;
+  {const ci=$("nCkIn");const v=ci&&ci.value.trim();if(v){n.check.push({t:v,d:false});ci.value="";n.upd=Date.now();persist("n:"+n.id)}}
   if(t.value!==n.title||b.value!==n.body){n.title=t.value;n.body=b.value;n.upd=Date.now();persist("n:"+n.id)}}
 function editNote(id,fn,rerender){const n=noteById(id);if(!n)return;fn(n);n.upd=Date.now();persist("n:"+id);renderNotesListOnly();if(rerender)renderEditor()}
 function renderNotesListOnly(){const a=document.activeElement;renderNotes(true);if(a&&document.contains(a))a.focus()}
@@ -918,6 +919,8 @@ $("ned").addEventListener("click",e=>{const id=openNote,t=e.target;
     const timer=setTimeout(()=>{for(const im of n.imgs)api("delFile",{name:im}).catch(()=>{})},8000);
     toast("已刪除記事",()=>{clearTimeout(timer);root.notes.push(n);persist("n:"+id);showNote(id)})}
   const ph=t.closest("[data-img]");if(ph)openViewer(id,ph.dataset.img)});
+$("ned").addEventListener("focusout",e=>{if(e.target.id!=="nCkIn"||!e.target.value.trim())return;
+  setTimeout(()=>{const ci=$("nCkIn");if(!ci||!ci.value.trim())return;const v=ci.value.trim();ci.value="";editNote(openNote,n=>{n.check.push({t:v,d:false})},true)},120)});
 $("ned").addEventListener("submit",e=>{if(e.target.id!=="nCkAdd")return;e.preventDefault();const v=$("nCkIn").value.trim();if(!v)return;
   editNote(openNote,n=>{n.check.push({t:v,d:false})},true);setTimeout(()=>$("nCkIn")&&$("nCkIn").focus(),30)});
 
