@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-08-1640">
+<meta name="build" content="2026-12-11-0100">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -357,6 +357,7 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
       <button class="btn" id="vppl2">👥 標人名</button>
       <button class="btn" id="vcol">🧩 拼貼圖</button>
       <button class="btn" id="vface">🔍 認人臉</button>
+      <button class="btn" id="vcover">🖼 設成封面</button>
     </div>
   </div>
 </div>
@@ -471,6 +472,7 @@ function renderHome(){
     return head+albumCard(a)}).join('');
   function albumCard(a){
     var ps=D.photos.filter(function(p){return p.album===a.id&&p.kind!=='video'}).sort(function(x,y){return(y.taken||'').localeCompare(x.taken||'')||y.at-x.at});
+    if(a.cover){var cp=ps.filter(function(p){return p.id===a.cover})[0];if(cp)ps.unshift(cp)}
     var n=D.photos.filter(function(p){return p.album===a.id}).length;
     var age=a.birth?label(months(a.birth,new Date())):'';
     return'<button class="al" data-a="'+esc(a.id)+'"><div class="cv">'+(ps[0]?'<img loading="lazy" alt="" src="'+pthumb(ps[0],800)+'">':BOOK)+'</div><div class="t"><b>'+esc(a.name)+'</b><span>'+n+' 個照片和影片'+(age?'・'+esc(age):'')+'</span></div></button>'}
@@ -595,7 +597,7 @@ function show(i){var p=list[i];if(!p){closeV();return}cur=i;
   $('vwhen').textContent=pretty(p.taken)+(A&&A.birth?'・'+label(months(A.birth,p.taken)):'');
   $('vcap').textContent=(p.caption||'')+(p.by?'（'+p.by+' 放的）':'');
   $('vcapb').textContent=p.caption?'✏️ 改說明':'✏️ 寫一句說明（例如：第一次翻身）';$('vcol').hidden=p.kind==='video';
-  showPeople(p);showComments(p);favShow(p);$('vface').hidden=p.kind==='video';
+  showPeople(p);showComments(p);favShow(p);$('vface').hidden=p.kind==='video';coverShow(p);
   $('vprev').disabled=i===0;$('vnext').disabled=i===list.length-1;
   $('vcount').textContent=(i+1)+' / '+list.length;
   $('viewer').classList.add('on');document.body.style.overflow='hidden'}
@@ -628,6 +630,11 @@ $('vcapb').onclick=function(){var p=list[cur];if(!p)return;
   setTimeout(function(){$('capT').focus()},100);$('sNo').onclick=closeSheet;
   $('sYes').onclick=function(){var c=$('capT').value.trim();this.disabled=true;api('updatePhoto',p.id,c,p.taken,p.album).then(function(){p.caption=c;closeSheet();show(cur);if(A)renderAlbum()},function(e){if(e.code!=='auth')done('沒有存成功，請再試一次')})}};
 /* ---------- 這天拼貼圖 ---------- */
+/* 設成相簿封面 */
+function coverOk(p){return A&&!A.fav&&!A.person&&p&&p.kind!=='video'&&p.album===A.id}
+function coverShow(p){var b=$('vcover');b.hidden=!coverOk(p);if(b.hidden)return;var on=A.cover===p.id;b.textContent=on?'✅ 這張是封面':'🖼 設成封面';b.disabled=on}
+$('vcover').onclick=function(){var p=list[cur];if(!coverOk(p)||A.cover===p.id)return;var a=A,b=$('vcover');b.disabled=true;b.textContent='設定中…';
+  api('setCover',a.id,p.id).then(function(){a.cover=p.id;coverShow(list[cur]);done('好了！這張已經是「'+a.name+'」的封面')},function(e){coverShow(list[cur]);if(e&&e.code!=='auth')done('網路不穩，請再試一次')})};
 $('vcol').onclick=function(){var p=list[cur];if(!p)return;var ps=list.filter(function(q){return q.taken===p.taken&&q.kind!=='video'});
   var k=ps.indexOf(p);if(ps.length>9){var st=Math.max(0,Math.min(k-4,ps.length-9));ps=ps.slice(st,st+9)}makeCollage(ps,pretty(p.taken),p.taken)};
 var picking=false,picked=[];
