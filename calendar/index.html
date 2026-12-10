@@ -682,7 +682,16 @@ const BELL_SVG='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stro
 const rowIdx=el=>{const li=el.closest(".qr");return li?li.dataset.i:null};
 $("qList").addEventListener("focusin",e=>{const r=rowIdx(e.target);if(r!=null)lastRow=r});
 $("qList").addEventListener("input",e=>{if(e.target.type!=="text")return;const r=rowIdx(e.target),k=openKey;if(r==null||!k)return;
-  if(r==="new"){if(qComposing||e.isComposing||!e.target.value)return;const list=(root.days[k]||[]).slice();list.push({t:e.target.value,c:newColor,bg:newBg,d:false,cat:quickCat()});
+  if(r==="new"){if(qComposing||e.isComposing||!e.target.value)return;const list=(root.days[k]||[]).slice();
+    const nli=e.target.closest(".qr");
+    if(nli.dataset.at!=null){/* 插在中間的一行 */const at=Math.min(+nli.dataset.at,list.length),ref=list[at-1]||{};
+      list.splice(at,0,{t:e.target.value,c:nli.dataset.c||"w",bg:nli.dataset.bg||"",d:false,cat:ref.cat||quickCat()});root.days[k]=list;persist("d:"+k);render();
+      for(const o of $("qList").querySelectorAll(".qr")){if(o===nli||o.dataset.i==="new")continue;const oi=+o.dataset.i;if(oi>=at){o.dataset.i=oi+1;const bl=o.querySelector("[data-rem]");if(bl)bl.dataset.rem=oi+1}}
+      nli.dataset.i=at;delete nli.dataset.at;nli.classList.remove("new");lastRow=String(at);
+      const cb2=nli.querySelector("input[type=checkbox]");cb2.removeAttribute("tabindex");cb2.removeAttribute("aria-hidden");cb2.setAttribute("aria-label","完成");
+      e.target.setAttribute("aria-label","事項");e.target.removeAttribute("placeholder");
+      nli.insertAdjacentHTML("beforeend",`<button class="bell" data-rem="${at}" aria-label="讓秘書查得到">${BELL_SVG}</button>`);return}
+    list.push({t:e.target.value,c:newColor,bg:newBg,d:false,cat:quickCat()});
     root.days[k]=list;const ni=list.length-1;persist("d:"+k);render();
     /* 原地把「新增」這一行變成正式的一行，不重畫，注音選字才不會被打斷 */
     const li=e.target.closest(".qr");li.dataset.i=ni;li.classList.remove("new");lastRow=String(ni);
@@ -703,7 +712,12 @@ $("qList").addEventListener("keydown",e=>{if(e.target.type!=="text"||e.isComposi
     const list=(root.days[k]||[]).slice(),i=+r,cur=list[i],cut=e.target.selectionStart;
     const before=e.target.value.slice(0,cut),after=e.target.value.slice(cut);list[i]={...cur,t:before};
     if(after){list.splice(i+1,0,{t:after,c:cur.c,bg:cur.bg||"",d:false,cat:cur.cat});root.days[k]=list;persist("d:"+k);render();renderQuick(i+1,0)}
-    else{root.days[k]=list;persist("d:"+k);render();renderQuick("new")}return}
+    else{root.days[k]=list;persist("d:"+k);render();
+      /* 在這一筆下面空出一行；如果已經是最後一筆，就直接跳到底下的「新增」行 */
+      const li=e.target.closest(".qr"),nx=li.nextElementSibling;
+      if(!nx||nx.dataset.i==="new"){const t=nx&&nx.querySelector("input[type=text]");if(t)t.focus();else renderQuick("new")}
+      else{li.insertAdjacentHTML("afterend",`<li class="qr new${cur.bg&&/^[yknsve]$/.test(cur.bg)?" bg-"+cur.bg:""}" data-i="new" data-at="${i+1}" data-c="${esc(cur.c||"w")}" data-bg="${esc(cur.bg||"")}"><input type="checkbox" tabindex="-1" aria-hidden="true"><input type="text" class="c-${esc(cur.c||"w")}" placeholder="新增事項…" aria-label="新增事項"></li>`);
+        li.nextElementSibling.querySelector("input[type=text]").focus()}}return}
   if(e.key==="Backspace"&&r!=="new"&&e.target.selectionStart===0&&e.target.selectionEnd===0){
     const list=(root.days[k]||[]).slice(),i=+r;e.preventDefault();
     const prev=rows[pos-1]&&rows[pos-1].dataset.i;
