@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-11-0120">
+<meta name="build" content="2026-12-11-0130">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -717,8 +717,9 @@ function whoAmI(cb){cb(me())}
 
 /* ---------- 新增 / 修改相簿 ---------- */
 function albumForm(a){
-  sheet('<h2>'+(a?'修改相簿':'新增一本相簿')+'</h2><label for="sName">相簿名字</label><input id="sName" maxlength="40" placeholder="例如：小寶、家族旅行" value="'+esc(a?a.name:'')+'"><label for="sBirth">寶寶生日</label><p class="hint">寶寶相簿才需要填，會自動算出幾個月大；其他相簿空著就好</p><input type="date" id="sBirth" value="'+esc(a?a.birth:'')+'"><div class="row2"><button class="btn" id="sNo">取消</button><button class="btn main" id="sYes">儲存</button></div>');
+  sheet('<h2>'+(a?'修改相簿':'新增一本相簿')+'</h2><label for="sName">相簿名字</label><input id="sName" maxlength="40" placeholder="例如：小寶、家族旅行" value="'+esc(a?a.name:'')+'"><label for="sBirth">寶寶生日</label><p class="hint">寶寶相簿才需要填，會自動算出幾個月大；其他相簿空著就好</p><input type="date" id="sBirth" value="'+esc(a?a.birth:'')+'"><div class="row2"><button class="btn" id="sNo">取消</button><button class="btn main" id="sYes">儲存</button></div>'+(a&&!D.photos.some(function(p){return p.album===a.id})?'<button class="btn" id="sDelAl" style="width:100%;margin-top:14px;color:#b3261e">🗑 刪除這本空相簿</button>':''));
   $('sNo').onclick=closeSheet;
+  if($('sDelAl'))$('sDelAl').onclick=function(){ask('確定要刪除「'+a.name+'」這本空相簿嗎？','刪除',function(){api('deleteAlbum',a.id).then(function(){closeSheet();location.hash='';load();done('「'+a.name+'」已經刪除了')},function(e){if(e&&e.code!=='auth')done(e&&e.message?e.message:'沒有刪除成功，請再試一次')})})};
   $('sYes').onclick=function(){var n=$('sName').value.trim(),b=$('sBirth').value;if(!n){$('sName').focus();return}$('sYes').disabled=true;
     (a?api('saveAlbum',a.id,n,b):api('createAlbum',n,b)).then(function(id){closeSheet();if(!a&&id)location.hash='album-'+id;load()},function(e){if(e.code!=='auth')done('沒有存成功，請再試一次')})}}
 $('infoBtn').onclick=function(){if(A)albumForm(A)};
