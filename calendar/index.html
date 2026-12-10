@@ -229,7 +229,7 @@ button{cursor:pointer}
 </style>
 <section class="nwrap" id="notesView">
   <div class="nlist">
-    <div class="bar" id="nbar"><button class="btn pri" id="newNote">＋ 便條</button><button class="btn" id="newTodo">＋ 待辦清單</button></div>
+    <div class="bar" id="nbar"><button class="btn pri" id="newNote">＋ 便條</button><button class="btn" id="newTodo">＋ 純文字便條</button></div>
     <ul class="nl cards" id="nl"></ul>
   </div>
   <div class="ned" id="ned"><p class="empty">選一則記事，或按「新增記事」。</p></div>
@@ -773,15 +773,15 @@ function renderNotes(fromRemote){const q=$("q").value.trim();const jc=jCat();
       ${cks?`<ul class="cks">${cks}</ul>${n.check.length>6?`<div class="more">…還有 ${n.check.length-6} 項</div>`:""}`:""}
       ${!n.title&&!n.body&&!cks?'<div class="ns" style="color:var(--mute);font-weight:400">（空白便條）</div>':""}
       <div class="nm">${n.date?esc(fmtDate(n.date))+" · ":""}${n.check.length?`待辦 ${done}/${n.check.length} · `:""}${n.imgs.length?`照片 ${n.imgs.length} · `:""}${n.upd?esc(stamp(n.upd)):""}</div></button></li>`}).join("")
-    :`<li class="empty2">${q?"找不到符合的記事":"還沒有記事，按上面「＋ 便條」或「＋ 待辦清單」開始。"}</li>`);
+    :`<li class="empty2">${q?"找不到符合的記事":"還沒有記事，按上面「＋ 便條」開始。"}</li>`);
   const ed=$("ned");if(!fromRemote||!ed.contains(document.activeElement))renderEditor()}
 function renderNBar(j){const bar=$("nbar"),t=key(new Date());if(bar.dataset.j===(j?"1":"0")&&!j)return;bar.dataset.j=j?"1":"0";
-  if(!j){bar.className="bar";bar.innerHTML='<button class="btn pri" id="newNote">＋ 便條</button><button class="btn" id="newTodo">＋ 待辦清單</button>';return}
+  if(!j){bar.className="bar";bar.innerHTML='<button class="btn pri" id="newNote">＋ 便條</button><button class="btn" id="newTodo">＋ 純文字便條</button>';return}
   const has=root.notes.some(n=>isJNote(n)&&n.date===t&&!/^願望/.test(n.title||""));
   bar.className="bar jbar";bar.innerHTML=`<button class="btn pri" id="jToday">${has?"📖 打開今天的日記":"✏️ 寫今天的日記"}</button><label class="jpick">補寫其他天 <input type="date" id="jPick" max="${t}" aria-label="選日期補寫日記"></label>`}
 $("nbar").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
-  if(b.id==="newNote")newNote("");
-  if(b.id==="newTodo"){newNote("");nUI={pal:false,date:false,todo:true,doneOpen:false,id:openNote};renderEditor();setTimeout(()=>{const t=$("nCkIn");if(t)t.focus()},80)}
+  if(b.id==="newNote"){newNote("");nUI={pal:false,date:false,todo:true,doneOpen:false,id:openNote};renderEditor();setTimeout(()=>{const t=$("nCkIn");if(t)t.focus()},80)}
+  if(b.id==="newTodo")newNote("");
   if(b.id==="jToday")jOpen(key(new Date()))});
 $("nbar").addEventListener("change",e=>{if(e.target.id==="jPick"&&e.target.value){const v=e.target.value;e.target.value="";jOpen(v)}});
 function jOpen(k){const jc=jCat();if(!jc)return;const ex=root.notes.find(n=>n.cat===jc.id&&n.date===k&&!/^願望/.test(n.title||""));
@@ -846,7 +846,7 @@ function renderEditor(){const ed=$("ned"),n=noteById(openNote);
       ${n.imgs.length?`<div class="photos" id="nPh">${n.imgs.map(id=>`<button data-img="${esc(id)}" aria-label="看照片">載入中…</button>`).join("")}</div>`:""}
     </div>
     <div class="ntools">
-      <button class="tb" id="nTodoBtn" aria-pressed="${showTodo}">☑︎ 待辦</button>
+      <button class="tb" id="nTodoBtn" aria-pressed="${showTodo}" title="${showTodo?"按一下改成純文字":"按一下改成可勾選的待辦"}">☑︎ 待辦${showTodo?"：開":"：關"}</button>
       <label class="tb">📷 照片<input type="file" id="nFile" accept="image/*" multiple hidden></label>
       <button class="tb" id="nColBtn" aria-pressed="${nUI.pal}">🎨 顏色</button>
       <button class="tb" id="nPin" aria-pressed="${!!n.pin}">📌 ${n.pin?"已釘選":"釘選"}</button>
@@ -879,6 +879,7 @@ $("ned").addEventListener("change",e=>{const id=openNote;
   const li=e.target.closest("#nCk li,#nCk2 li");if(li&&e.target.type==="checkbox"){captureNote();const i=+li.dataset.i;editNote(id,n=>{n.check[i]={...n.check[i],d:e.target.checked}},true)}});
 $("ned").addEventListener("click",e=>{const id=openNote,t=e.target;
   if(t.id==="nBack"||t.id==="nDone"){leaveNote();return}
+  if(t.id==="nTodoBtn"&&t.getAttribute("aria-pressed")==="true"){captureNote();editNote(id,n=>{if(n.check.length){const tx=n.check.map(c=>(c.d?"✔ ":"")+c.t).join("\n");n.body=n.body.trim()?tx+"\n"+n.body:tx;n.check=[]}},true);nUI.todo=false;renderEditor();setTimeout(()=>{const x=$("nBody");if(x)x.focus()},30);return}
   if(t.id==="nTodoBtn"){captureNote();const n0=root.notes.find(x=>x.id===id);
     if(n0&&!n0.check.length&&n0.body.trim()){const lines=n0.body.split("\n").map(x=>x.replace(/^\s*([-•*・]|\d+[.、)])\s*/,"").trim()).filter(Boolean);
       editNote(id,n=>{n.check=lines.map(t=>({t:t.replace(/^✔\s*/,""),d:/^✔/.test(t)}));n.body=""},true)}
