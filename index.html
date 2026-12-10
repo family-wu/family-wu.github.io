@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-11-0110">
+<meta name="build" content="2026-12-11-0115">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -481,12 +481,12 @@ function renderHome(){
   $('hjump').innerHTML=chips.map(function(c){return'<button data-hm="'+esc(c[0])+'">'+esc(c[1])+'</button>'}).join('');$('hjump').hidden=chips.length<2;
   var cnt={},cov={};D.photos.forEach(function(p){(p.people||[]).forEach(function(n){cnt[n]=(cnt[n]||0)+1;if(p.kind!=='video'&&(!cov[n]||(p.taken||'')>(cov[n].taken||'')))cov[n]=p})});
   var ns=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]});
-  $('people').innerHTML=(ns.length?'<h2 class="sect">👥 家人<small style="font-size:.7em;color:var(--soft);font-weight:400">（左右滑）</small></h2><div class="pcards prow">'+ns.map(function(n){return'<button class="pcard" data-pn="'+esc(n)+'">'+(cov[n]?'<img loading="lazy" alt="" src="'+pthumb(cov[n],400)+'">':'<i>👤</i>')+'<b>'+esc(n)+'</b><span>'+cnt[n]+' 張</span></button>'}).join('')+'</div>':'')+'<h2 class="sect">📚 相簿/影片</h2>';
+  $('people').innerHTML=(ns.length?'<h2 class="sect">👥 家人<small style="font-size:.7em;color:var(--soft);font-weight:400">（左右滑）</small></h2><div class="pcards prow">'+ns.map(function(n){return'<button class="pcard" data-pn="'+esc(n)+'">'+(cov[n]?'<img loading="lazy" alt="" src="'+pthumb(cov[n],400)+'">':'<i>👤</i>')+'<b>'+esc(n)+'</b><span>'+cnt[n]+' 張</span></button>'}).join('')+'</div>':'')+'<h2 class="sect">📚 相簿 / 影片<small style="font-size:.7em;color:var(--soft);font-weight:400">（最新 &gt; 以前）</small></h2>';
   var md=day().slice(5),yr=day().slice(0,4),mem=D.photos.filter(function(p){return p.kind!=='video'&&p.taken&&p.taken.slice(5)===md&&p.taken.slice(0,4)<yr}),mt='去年今天';
-  if(!mem.length){var near=function(t){var a=new Date(yr+t.slice(4)+'T00:00:00'),b=new Date(day()+'T00:00:00');return Math.abs(a-b)<=3*864e5};mem=D.photos.filter(function(p){return p.kind!=='video'&&p.taken&&p.taken.slice(0,4)<yr&&near(p.taken)});mt='以前的這幾天'}
+  if(!mem.length){var near=function(t){var a=new Date(yr+t.slice(4)+'T00:00:00'),b=new Date(day()+'T00:00:00');return Math.abs(a-b)<=3*864e5};mem=D.photos.filter(function(p){return p.kind!=='video'&&p.taken&&p.taken.slice(0,4)<yr&&near(p.taken)});mt='回顧以前這幾天'}
   mem.sort(function(a,b){return(b.taken||'').localeCompare(a.taken||'')});
   var fav=favList().length;
-  $('memo').innerHTML=(mem.length?'<div class="memo"><h2>📅 '+mt+'<small>（點照片看）</small></h2><div class="mstrip">'+mem.slice(0,20).map(function(p){return'<button data-sp="'+esc(p.id)+'" data-sa="'+esc(p.album)+'"><img loading="lazy" alt="" src="'+pthumb(p,300)+'"><span>'+(+yr-+p.taken.slice(0,4))+' 年前</span></button>'}).join('')+'</div></div>':'')+
+  $('memo').innerHTML=(mem.length?'<div class="memo"><h2>📅 '+mt+'<small>（可點照片看）</small></h2><div class="mstrip">'+mem.slice(0,20).map(function(p){return'<button data-sp="'+esc(p.id)+'" data-sa="'+esc(p.album)+'"><img loading="lazy" alt="" src="'+pthumb(p,300)+'"><span>'+(+yr-+p.taken.slice(0,4))+' 年前</span></button>'}).join('')+'</div></div>':'')+
     '<button class="favb" id="favGo">⭐ 我的收藏'+(fav?'（'+fav+' 張）':'')+'</button>';
   doSearch();
   setTimeout(autoFaces,4000);
