@@ -373,6 +373,9 @@ button{cursor:pointer}
 /* 色塊標籤（電腦與手機共用） */
 .day li.chip-i{background:color-mix(in srgb,currentColor 13%,transparent);border-radius:4px;padding:1px 5px;margin-top:2px}
 .day li.chip-i.cl{box-shadow:inset 3px 0 0 var(--cat);padding-left:7px}
+.day li.chip-n{list-style:none;margin-top:3px;padding:1px 5px;border:1.5px dashed color-mix(in srgb,var(--gold) 70%,transparent);border-radius:5px;background:color-mix(in srgb,var(--gold) 10%,transparent);color:var(--ink);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day li.chip-n:hover{background:color-mix(in srgb,var(--gold) 22%,transparent)}
+.day li.chip-n .np{color:var(--mute);font-size:.85em}
 .day li.chip-i.c-w{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .day.sel{background:color-mix(in srgb,#ffe66b 30%,transparent)}
 .day.dbg{background:var(--bgc)!important}.day.dbg.sel{box-shadow:inset 0 0 0 2px color-mix(in srgb,#e0a800 60%,transparent)}
@@ -615,7 +618,8 @@ function render(){
   $("title").innerHTML=esc(`${now.getMonth()+1}月${now.getDate()}日 星期${WD[(now.getDay()+6)%7]}`)+(lt?`<small>農曆${esc(lt.mName+lt.dName)}</small>`:"");
   $("monthName").textContent=`${y}年 ${m+1}月`+(filter==="all"?"":" · "+catOf(filter).name);
   const q=$("q").value.trim().toLowerCase(),many=filter==="all"&&calCats().length>1;
-  const nByDate={};for(const n of root.notes)if(n.date&&show(n)&&!nOnlyNote(n))nByDate[n.date]=(nByDate[n.date]||0)+1;
+  const nByDate={};for(const n of root.notes)if(n.date&&show(n)&&!nOnlyNote(n))(nByDate[n.date]=nByDate[n.date]||[]).push(n);
+  const noteName=n=>{const t=(n.title||"").trim()||(n.body||"").trim().split("\n")[0]||((n.check[0]||{}).t||"").trim();return t||"便條"};
   const start=new Date(y,m,1);start.setDate(1-((start.getDay()+6)%7));
   const end=new Date(y,m+1,0);const weeks=Math.ceil((Math.round((end-start)/864e5)+1)/7);
   let h='<div class="corner"></div>'+[...WD].map(w=>`<div class="dow"><span class="lg">星期</span>${w}</div>`).join("");
@@ -626,12 +630,14 @@ function render(){
       if(fs&&tm)sub+=`<span class="term">${esc(tm)}</span>`;
       if(i===0&&!fs&&!tm)sub=`<span class="wkm">${isoWeek(d)}周</span>`+sub;
       const ho=holOf(k);if(ho)sub+=`<span class="hol" title="放假：${esc(ho)}">${ho==="補假"?"補假":"休"}</span>`;
-      if(nByDate[k])sub+=`<span class="nb">記 ${nByDate[k]}</span>`;
+
       const list=(root.days[k]||[]).filter(show);
       const items=list.map((it,j)=>{const hit=!q||it.t.toLowerCase().includes(q);
         return`<li class="chip-i c-${esc(it.c||"w")}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}${it.d?" done":""}${hit?"":" dim"}${many?" cl":""}" style="--cat:${safeColor(catOf(it.cat).color)}"><span class="no">${j+1}. </span>${it.rem&&!it.d?'<span class="rb" aria-label="秘書查得到">🔔</span>':""}${esc(it.t)}</li>`}).join("");
+      const nl=(nByDate[k]||[]).map(n=>{const tot=n.check.length,dn=n.check.filter(c=>c.d).length;
+        return`<li class="chip-n" data-note="${esc(n.id)}" title="便條：${esc(noteName(n))}（點一下打開）"><span aria-hidden="true">📝</span> ${esc(noteName(n))}${tot?`<span class="np"> ${dn}/${tot}</span>`:""}</li>`}).join("");
       h+=`<div class="day${holOf(k)?" off":""}${d.getMonth()!==m?" out":""}${k===tk?" today":""}${k===selKey?" sel":""}${dbgOf(k)?" dbg bg-"+dbgOf(k):""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
-        <div class="dn"><b class="dnum">${d.getDate()}</b>${sub}</div>${items?`<ol>${items}</ol>`:""}</div>`}}
+        <div class="dn"><b class="dnum">${d.getDate()}</b>${sub}</div>${items||nl?`<ol>${items}${nl}</ol>`:""}</div>`}}
   $("grid").innerHTML=h;
   if(q){let n=0;for(const k in root.days)for(const it of root.days[k])if(show(it)&&it.t.toLowerCase().includes(q))n++;
     $("hint").textContent=`找到 ${n} 筆含「${$("q").value.trim()}」的事項（本月以外的請換月查看）`}
@@ -999,7 +1005,8 @@ $("back").addEventListener("click",()=>closeDay());
  $("qList").addEventListener("contextmenu",e=>{if(e.target.closest(".qr input[type=checkbox]"))e.preventDefault()});
  $("qList").addEventListener("click",e=>{if(suppress&&e.target.closest("input[type=checkbox]")){e.preventDefault();e.stopPropagation()}},true);}
 
-$("grid").addEventListener("click",e=>{const d=e.target.closest(".day");if(d)openDay(d.dataset.k)});
+$("grid").addEventListener("click",e=>{const nt=e.target.closest("[data-note]");if(nt){e.stopPropagation();setMode("notes");showNote(nt.dataset.note);return}
+  const d=e.target.closest(".day");if(d)openDay(d.dataset.k)});
 $("grid").addEventListener("keydown",e=>{const d=e.target.closest(".day");if(d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openDay(d.dataset.k)}});
 $("close").addEventListener("click",closeDay);$("veil").addEventListener("click",closeDay);
 const shift=n=>{view=new Date(view.getFullYear(),view.getMonth()+n,1);render()};
