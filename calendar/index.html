@@ -637,7 +637,7 @@ function render(){
       const nl=(nByDate[k]||[]).map(n=>{const tot=n.check.length,dn=n.check.filter(c=>c.d).length;
         return`<li class="chip-n" data-note="${esc(n.id)}" title="便條：${esc(noteName(n))}（點一下打開）"><span aria-hidden="true">📝</span> ${esc(noteName(n))}${tot?`<span class="np"> ${dn}/${tot}</span>`:""}</li>`}).join("");
       h+=`<div class="day${holOf(k)?" off":""}${d.getMonth()!==m?" out":""}${k===tk?" today":""}${k===selKey?" sel":""}${dbgOf(k)?" dbg bg-"+dbgOf(k):""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
-        <div class="dn"><b class="dnum">${d.getDate()}</b>${sub}</div>${items||nl?`<ol>${items}${nl}</ol>`:""}</div>`}}
+        <div class="dn"><b class="dnum">${d.getDate()}</b>${sub}</div>${items||nl?`<ol>${nl}${items}</ol>`:""}</div>`}}
   $("grid").innerHTML=h;
   if(q){let n=0;for(const k in root.days)for(const it of root.days[k])if(show(it)&&it.t.toLowerCase().includes(q))n++;
     $("hint").textContent=`找到 ${n} 筆含「${$("q").value.trim()}」的事項（本月以外的請換月查看）`}
