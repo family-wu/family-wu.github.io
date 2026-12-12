@@ -1042,7 +1042,7 @@ function inlEdit(d,k,ri,li){const it=(root.days[k]||[])[ri];if(!it)return;li.dra
   let done=false;const fin=save=>{if(done)return;done=true;const v=inp.value.trim();inp.blur();
     if(save){const list=(root.days[k]||[]).slice();if(!list[ri])return render();if(v)list[ri]={...list[ri],t:v};else list.splice(ri,1);if(list.length)root.days[k]=list;else delete root.days[k];persist("d:"+k)}
     render()};
-  inp.addEventListener("keydown",ev=>{if(ev.isComposing||ev.keyCode===229)return;if(ev.key==="Enter"){ev.preventDefault();fin(true)}else if(ev.key==="Escape"){ev.preventDefault();fin(false)}});
+  inp.addEventListener("keydown",ev=>{ev.stopPropagation();if(ev.isComposing||ev.keyCode===229)return;if(ev.key==="Enter"){ev.preventDefault();fin(true)}else if(ev.key==="Escape"){ev.preventDefault();fin(false)}});
   inp.addEventListener("blur",()=>fin(true))}
 function inlAdd(d,k){let ol=d.querySelector("ol");if(!ol){d.insertAdjacentHTML("beforeend","<ol></ol>");ol=d.querySelector("ol")}
   for(const m of ol.querySelectorAll(".more"))m.remove();for(const x of ol.children)x.style.display="";
@@ -1050,7 +1050,7 @@ function inlAdd(d,k){let ol=d.querySelector("ol");if(!ol){d.insertAdjacentHTML("
   let done=false;const fin=(save,again)=>{if(done)return;done=true;const v=inp.value.trim();inp.blur();
     if(save&&v){const list=(root.days[k]||[]).slice();list.push({t:v,c:"w",bg:"",d:false,cat:bookOf()});root.days[k]=list;persist("d:"+k)}
     render();if(again&&v){const nd=$("grid").querySelector(`.day[data-k="${k}"]`);if(nd)inlAdd(nd,k)}};
-  inp.addEventListener("keydown",ev=>{if(ev.isComposing||ev.keyCode===229)return;if(ev.key==="Enter"){ev.preventDefault();fin(true,true)}else if(ev.key==="Escape"){ev.preventDefault();fin(false)}});
+  inp.addEventListener("keydown",ev=>{ev.stopPropagation();if(ev.isComposing||ev.keyCode===229)return;if(ev.key==="Enter"){ev.preventDefault();fin(true,true)}else if(ev.key==="Escape"){ev.preventDefault();fin(false)}});
   inp.addEventListener("blur",()=>fin(true))}
 /* 電腦版：把事項拖到別天 */
 let dragSrc=null;
