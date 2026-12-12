@@ -386,6 +386,9 @@ button{cursor:pointer}
   body:not(.notes) .day{min-height:0;overflow:hidden;display:flex;flex-direction:column}
   body:not(.notes) .day ol{flex:1;min-height:0;overflow:hidden}
   .day li.more{color:var(--gold);font-size:12.5px;font-weight:600;padding:1px 4px}
+  body:not(.notes) .day{padding:3px 5px 4px}
+  body:not(.notes) .day li.chip-i,body:not(.notes) .day li.chip-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  body:not(.notes) .day li.chip-i.dragging-i{opacity:.35}
   .day li.chip-i[draggable=true]{cursor:grab}
   .day li.dragging-i{opacity:.35}
   .day.drop{background:color-mix(in srgb,var(--gold) 22%,transparent)!important;outline:2px dashed var(--gold);outline-offset:-3px}
@@ -646,7 +649,7 @@ function render(){
 
       const list=(root.days[k]||[]).map((it,ri)=>({it,ri})).filter(o=>show(o.it));
       const items=list.map(({it,ri},j)=>{const hit=!q||it.t.toLowerCase().includes(q);
-        return`<li draggable="true" data-ri="${ri}" class="chip-i c-${esc(it.c||"w")}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}${it.d?" done":""}${hit?"":" dim"}${many?" cl":""}" style="--cat:${safeColor(catOf(it.cat).color)}"><span class="no">${j+1}. </span>${it.rem&&!it.d?'<span class="rb" aria-label="秘書查得到">🔔</span>':""}${esc(it.t)}</li>`}).join("");
+        return`<li draggable="true" data-ri="${ri}" title="${esc(it.t)}" class="chip-i c-${esc(it.c||"w")}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}${it.d?" done":""}${hit?"":" dim"}${many?" cl":""}" style="--cat:${safeColor(catOf(it.cat).color)}"><span class="no">${j+1}. </span>${it.rem&&!it.d?'<span class="rb" aria-label="秘書查得到">🔔</span>':""}${esc(it.t)}</li>`}).join("");
       const nl=(nByDate[k]||[]).map(n=>{const tot=n.check.length,dn=n.check.filter(c=>c.d).length;
         return`<li class="chip-n" data-note="${esc(n.id)}" title="便條：${esc(noteName(n))}（點一下打開）"><span aria-hidden="true">📝</span> ${esc(noteName(n))}${tot?`<span class="np"> ${dn}/${tot}</span>`:""}</li>`}).join("");
       h+=`<div class="day${holOf(k)?" off":""}${d.getMonth()!==m?" out":""}${k===tk?" today":""}${k===selKey?" sel":""}${dbgOf(k)?" dbg bg-"+dbgOf(k):""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
