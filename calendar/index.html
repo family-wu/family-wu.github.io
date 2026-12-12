@@ -380,6 +380,18 @@ button{cursor:pointer}
 .day.sel{background:color-mix(in srgb,#ffe66b 30%,transparent)}
 .day.dbg{background:var(--bgc)!important}.day.dbg.sel{box-shadow:inset 0 0 0 2px color-mix(in srgb,#e0a800 60%,transparent)}
 .mtitle,.mpick,.cloud,.wkm,.tabbar,.fab{display:none}
+@media(min-width:701px) and (pointer:fine){
+  body:not(.notes) #calView{height:calc(100dvh - var(--toph,64px));min-height:0;padding-bottom:4px}
+  body:not(.notes) .grid{min-height:0;grid-template-rows:auto repeat(var(--rows,5),minmax(0,1fr))}
+  body:not(.notes) .day{min-height:0;overflow:hidden;display:flex;flex-direction:column}
+  body:not(.notes) .day ol{flex:1;min-height:0;overflow:hidden}
+  .day li.more{color:var(--gold);font-size:12.5px;font-weight:600;padding:1px 4px}
+  .day li.chip-i[draggable=true]{cursor:grab}
+  .day li.dragging-i{opacity:.35}
+  .day.drop{background:color-mix(in srgb,var(--gold) 22%,transparent)!important;outline:2px dashed var(--gold);outline-offset:-3px}
+  .day input.inl{width:100%;box-sizing:border-box;font:inherit;border:1.5px solid var(--gold);border-radius:4px;padding:1px 4px;background:var(--panel);color:var(--ink);outline:none}
+  .hint{font-size:12.5px;padding:3px 0}
+}
 .fab{position:fixed;right:18px;bottom:24px;width:58px;height:58px;border-radius:50%;border:0;background:var(--gold);color:#1d1b16;font-size:32px;line-height:1;box-shadow:0 8px 22px rgb(0 0 0 / .25);z-index:9;display:flex;align-items:center;justify-content:center}
 body.notes .fab{display:none}
 @media(max-width:700px){
@@ -614,6 +626,7 @@ function refresh(fromRemote){if(filter!=="all"&&!modeCats().some(c=>c.id===filte
 
 /* ---------- 月曆 ---------- */
 function render(){
+  if(document.activeElement&&document.activeElement.classList.contains("inl")){renderPending=true;return}renderPending=false;
   const y=view.getFullYear(),m=view.getMonth(),now=new Date(),tk=key(now),lt=lunar(now);
   $("title").innerHTML=esc(`${now.getMonth()+1}月${now.getDate()}日 星期${WD[(now.getDay()+6)%7]}`)+(lt?`<small>農曆${esc(lt.mName+lt.dName)}</small>`:"");
   $("monthName").textContent=`${y}年 ${m+1}月`+(filter==="all"?"":" · "+catOf(filter).name);
@@ -621,7 +634,7 @@ function render(){
   const nByDate={};for(const n of root.notes)if(n.date&&show(n)&&!nOnlyNote(n))(nByDate[n.date]=nByDate[n.date]||[]).push(n);
   const noteName=n=>{const t=(n.title||"").trim()||(n.body||"").trim().split("\n")[0]||((n.check[0]||{}).t||"").trim();return t||"便條"};
   const start=new Date(y,m,1);start.setDate(1-((start.getDay()+6)%7));
-  const end=new Date(y,m+1,0);const weeks=Math.ceil((Math.round((end-start)/864e5)+1)/7);
+  const end=new Date(y,m+1,0);const weeks=Math.ceil((Math.round((end-start)/864e5)+1)/7);$("grid").style.setProperty("--rows",weeks);
   let h='<div class="corner"></div>'+[...WD].map(w=>`<div class="dow"><span class="lg">星期</span>${w}</div>`).join("");
   $("mTitleTxt").textContent=`${y} / ${m+1}`;$("mPick").value=`${y}-${String(m+1).padStart(2,"0")}`;
   for(let w=0;w<weeks;w++){const d0=new Date(start);d0.setDate(start.getDate()+w*7);h+=`<div class="wk">${isoWeek(d0)}</div>`;
@@ -631,17 +644,17 @@ function render(){
       if(i===0&&!fs&&!tm)sub=`<span class="wkm">${isoWeek(d)}周</span>`+sub;
       const ho=holOf(k);if(ho)sub+=`<span class="hol" title="放假：${esc(ho)}">${ho==="補假"?"補假":"休"}</span>`;
 
-      const list=(root.days[k]||[]).filter(show);
-      const items=list.map((it,j)=>{const hit=!q||it.t.toLowerCase().includes(q);
-        return`<li class="chip-i c-${esc(it.c||"w")}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}${it.d?" done":""}${hit?"":" dim"}${many?" cl":""}" style="--cat:${safeColor(catOf(it.cat).color)}"><span class="no">${j+1}. </span>${it.rem&&!it.d?'<span class="rb" aria-label="秘書查得到">🔔</span>':""}${esc(it.t)}</li>`}).join("");
+      const list=(root.days[k]||[]).map((it,ri)=>({it,ri})).filter(o=>show(o.it));
+      const items=list.map(({it,ri},j)=>{const hit=!q||it.t.toLowerCase().includes(q);
+        return`<li draggable="true" data-ri="${ri}" class="chip-i c-${esc(it.c||"w")}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}${it.d?" done":""}${hit?"":" dim"}${many?" cl":""}" style="--cat:${safeColor(catOf(it.cat).color)}"><span class="no">${j+1}. </span>${it.rem&&!it.d?'<span class="rb" aria-label="秘書查得到">🔔</span>':""}${esc(it.t)}</li>`}).join("");
       const nl=(nByDate[k]||[]).map(n=>{const tot=n.check.length,dn=n.check.filter(c=>c.d).length;
         return`<li class="chip-n" data-note="${esc(n.id)}" title="便條：${esc(noteName(n))}（點一下打開）"><span aria-hidden="true">📝</span> ${esc(noteName(n))}${tot?`<span class="np"> ${dn}/${tot}</span>`:""}</li>`}).join("");
       h+=`<div class="day${holOf(k)?" off":""}${d.getMonth()!==m?" out":""}${k===tk?" today":""}${k===selKey?" sel":""}${dbgOf(k)?" dbg bg-"+dbgOf(k):""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
         <div class="dn"><b class="dnum">${d.getDate()}</b>${sub}</div>${items||nl?`<ol>${nl}${items}</ol>`:""}</div>`}}
-  $("grid").innerHTML=h;
+  $("grid").innerHTML=h;fitCells();
   if(q){let n=0;for(const k in root.days)for(const it of root.days[k])if(show(it)&&it.t.toLowerCase().includes(q))n++;
     $("hint").textContent=`找到 ${n} 筆含「${$("q").value.trim()}」的事項（本月以外的請換月查看）`}
-  else $("hint").textContent="點任一天就能新增或修改事項 · 鍵盤 ← → 換月";
+  else $("hint").textContent=isDesk()?"點一下打開編輯欄 · 點兩下直接在格子裡打字（Enter 存、Esc 取消）· 拖曳事項可以搬到別天 · 鍵盤 ← → 換月":"點任一天就能新增或修改事項";
   saveUI();
 }
 
@@ -1005,8 +1018,49 @@ $("back").addEventListener("click",()=>closeDay());
  $("qList").addEventListener("contextmenu",e=>{if(e.target.closest(".qr input[type=checkbox]"))e.preventDefault()});
  $("qList").addEventListener("click",e=>{if(suppress&&e.target.closest("input[type=checkbox]")){e.preventDefault();e.stopPropagation()}},true);}
 
-$("grid").addEventListener("click",e=>{const nt=e.target.closest("[data-note]");if(nt){e.stopPropagation();setMode("notes");showNote(nt.dataset.note);return}
-  const d=e.target.closest(".day");if(d)openDay(d.dataset.k)});
+let renderPending=false,clickTimer=null;
+const isDesk=()=>matchMedia("(min-width:701px) and (pointer:fine)").matches;
+/* 電腦版：格子固定高度，放不下時顯示「還有 N 筆」 */
+function fitCells(){const top=document.querySelector(".top");if(top)document.documentElement.style.setProperty("--toph",top.offsetHeight+"px");
+  if(!isDesk())return;
+  for(const ol of $("grid").querySelectorAll(".day ol")){const lis=[...ol.children];if(ol.scrollHeight<=ol.clientHeight+1)continue;
+    const lim=ol.getBoundingClientRect().top+ol.clientHeight-20;let hidden=0;const bs=lis.map(li=>li.getBoundingClientRect().bottom);lis.forEach((li,i)=>{if(bs[i]>lim){li.style.display="none";hidden++}});
+    if(hidden)ol.insertAdjacentHTML("beforeend",`<li class="more">還有 ${hidden} 筆…</li>`)}}
+addEventListener("resize",()=>{clearTimeout(fitCells.t);fitCells.t=setTimeout(()=>{if(mode==="cal")render()},150)});
+$("grid").addEventListener("click",e=>{if(e.target.closest(".inl"))return;const nt=e.target.closest("[data-note]");if(nt){e.stopPropagation();setMode("notes");showNote(nt.dataset.note);return}
+  const d=e.target.closest(".day");if(!d)return;
+  if(isDesk()){clearTimeout(clickTimer);clickTimer=setTimeout(()=>openDay(d.dataset.k),240)}else openDay(d.dataset.k)});
+/* 電腦版：點兩下直接在格子裡打字 */
+$("grid").addEventListener("dblclick",e=>{if(!isDesk())return;const d=e.target.closest(".day");if(!d||e.target.closest("[data-note]")||e.target.closest(".inl"))return;
+  clearTimeout(clickTimer);e.preventDefault();const k=d.dataset.k,li=e.target.closest("li.chip-i");
+  if(li)inlEdit(d,k,+li.dataset.ri,li);else inlAdd(d,k)});
+function inlInput(val,cls){return`<input class="inl ${cls||""}" type="text" value="${esc(val||"")}" aria-label="輸入事項，Enter 儲存，Esc 取消">`}
+function inlEdit(d,k,ri,li){const it=(root.days[k]||[])[ri];if(!it)return;li.draggable=false;li.innerHTML=inlInput(it.t);const inp=li.querySelector("input");inp.focus();inp.select();
+  let done=false;const fin=save=>{if(done)return;done=true;const v=inp.value.trim();inp.blur();
+    if(save){const list=(root.days[k]||[]).slice();if(!list[ri])return render();if(v)list[ri]={...list[ri],t:v};else list.splice(ri,1);if(list.length)root.days[k]=list;else delete root.days[k];persist("d:"+k)}
+    render()};
+  inp.addEventListener("keydown",ev=>{if(ev.isComposing||ev.keyCode===229)return;if(ev.key==="Enter"){ev.preventDefault();fin(true)}else if(ev.key==="Escape"){ev.preventDefault();fin(false)}});
+  inp.addEventListener("blur",()=>fin(true))}
+function inlAdd(d,k){let ol=d.querySelector("ol");if(!ol){d.insertAdjacentHTML("beforeend","<ol></ol>");ol=d.querySelector("ol")}
+  for(const m of ol.querySelectorAll(".more"))m.remove();for(const x of ol.children)x.style.display="";
+  ol.insertAdjacentHTML("beforeend",`<li class="chip-i c-w inlrow">${inlInput("","")}</li>`);const inp=ol.lastElementChild.querySelector("input");inp.placeholder="新增事項…";inp.focus();ol.scrollTop=ol.scrollHeight;
+  let done=false;const fin=(save,again)=>{if(done)return;done=true;const v=inp.value.trim();inp.blur();
+    if(save&&v){const list=(root.days[k]||[]).slice();list.push({t:v,c:"w",bg:"",d:false,cat:bookOf()});root.days[k]=list;persist("d:"+k)}
+    render();if(again&&v){const nd=$("grid").querySelector(`.day[data-k="${k}"]`);if(nd)inlAdd(nd,k)}};
+  inp.addEventListener("keydown",ev=>{if(ev.isComposing||ev.keyCode===229)return;if(ev.key==="Enter"){ev.preventDefault();fin(true,true)}else if(ev.key==="Escape"){ev.preventDefault();fin(false)}});
+  inp.addEventListener("blur",()=>fin(true))}
+/* 電腦版：把事項拖到別天 */
+let dragSrc=null;
+$("grid").addEventListener("dragstart",e=>{const li=e.target.closest&&e.target.closest("li.chip-i[data-ri]");const d=li&&li.closest(".day");if(!li||!d){e.preventDefault();return}
+  dragSrc={k:d.dataset.k,ri:+li.dataset.ri};e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",li.textContent)}catch(x){}li.classList.add("dragging-i")});
+$("grid").addEventListener("dragend",()=>{dragSrc=null;for(const x of $("grid").querySelectorAll(".drop,.dragging-i"))x.classList.remove("drop","dragging-i")});
+$("grid").addEventListener("dragover",e=>{if(!dragSrc)return;const d=e.target.closest(".day");if(!d)return;e.preventDefault();e.dataTransfer.dropEffect="move";
+  for(const x of $("grid").querySelectorAll(".day.drop"))if(x!==d)x.classList.remove("drop");d.classList.add("drop")});
+$("grid").addEventListener("drop",e=>{if(!dragSrc)return;const d=e.target.closest(".day");if(!d)return;e.preventDefault();const to=d.dataset.k,{k,ri}=dragSrc;dragSrc=null;
+  if(to===k){render();return}const src=(root.days[k]||[]).slice(),it=src[ri];if(!it){render();return}src.splice(ri,1);
+  if(src.length)root.days[k]=src;else delete root.days[k];const dst=(root.days[to]||[]).slice();dst.push(it);root.days[to]=dst;persist("d:"+k);persist("d:"+to);render();
+  const f=fromKey(to);toast(`已搬到 ${f.getMonth()+1}/${f.getDate()}`,()=>{const a=(root.days[to]||[]).slice(),i=a.lastIndexOf(it);if(i<0)return;a.splice(i,1);if(a.length)root.days[to]=a;else delete root.days[to];
+    const b=(root.days[k]||[]).slice();b.splice(Math.min(ri,b.length),0,it);root.days[k]=b;persist("d:"+k);persist("d:"+to);render()})});
 $("grid").addEventListener("keydown",e=>{const d=e.target.closest(".day");if(d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();openDay(d.dataset.k)}});
 $("close").addEventListener("click",closeDay);$("veil").addEventListener("click",closeDay);
 const shift=n=>{view=new Date(view.getFullYear(),view.getMonth()+n,1);render()};
