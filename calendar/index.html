@@ -261,6 +261,15 @@ button{cursor:pointer}
 .mini:hover{background:var(--bg);color:var(--ink)}
 .quick{padding:12px 14px 4px}
 .qh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:var(--gold);margin-bottom:6px}
+.pickbtn{margin-inline-start:auto;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:14px;cursor:pointer}
+.pickbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--gold) 14%,transparent);font-size:14px}
+.pickbar span{flex:1;min-width:8em;color:var(--ink)}
+.pickbar button{height:34px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:14px;cursor:pointer}
+.pickbar button.pri{background:var(--gold);border-color:var(--gold);color:#1d1b16;font-weight:700}
+.qlist.pick .qr.new{display:none}
+.qlist.pick .qr input,.qlist.pick .qr button{pointer-events:none}
+.qlist.pick .qr{cursor:pointer;border-radius:8px}
+.qlist.pick .qr.picked{background:color-mix(in srgb,#3d8fe6 22%,transparent)!important;box-shadow:inset 0 0 0 2px #3d8fe6}
 .qh select{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:14px}
 .qlist{list-style:none;margin:0;padding:6px 8px;border:1px solid var(--gold);border-radius:12px;background:var(--bg);min-height:140px}
 .qr{display:flex;align-items:center;gap:8px;border-bottom:1px dashed color-mix(in srgb,var(--line) 70%,transparent)}
@@ -321,10 +330,11 @@ button{cursor:pointer}
 <aside class="sheet" id="sheet" aria-hidden="true" aria-labelledby="shTitle">
   <div class="sh-h"><button class="back-btn" id="back" aria-label="返回月曆">‹</button><div style="flex:1;min-width:0"><h2 id="shTitle"></h2><p id="shSub"></p></div>
     <button class="btn icon done-btn" id="close" aria-label="完成並儲存">✓</button></div>
-  <div class="quick"><div class="qh"><span>直接輸入（一行一筆）</span><select id="qCat" aria-label="編輯哪一本行事曆"></select></div>
+  <div class="quick"><div class="qh"><span>直接輸入（一行一筆）</span><button type="button" class="pickbtn" id="pickBtn">📋 選取複製</button><select id="qCat" aria-label="編輯哪一本行事曆"></select></div>
     <div class="pals"><div class="palette" id="palette">顏色</div>
     <div class="palette" id="palette2">底色</div>
     <div class="palette" id="palette3">整天</div></div>
+    <div class="pickbar" id="pickBar" hidden><span id="pickN">點選要複製的事項</span><button type="button" id="pickAll">全選</button><button type="button" class="pri" id="pickCopy">複製</button><button type="button" id="pickCancel">取消</button></div>
     <ul class="qlist" id="qList" aria-label="這天的事項，一行一筆"></ul></div>
   <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
@@ -687,7 +697,7 @@ function renderItems(){const all=root.days[openKey]||[];const list=all.map((it,i
   $("addCat").innerHTML=catOptions(addCatSel)}
 /* ---------- 一行一筆的直接編輯區 ---------- */
 let qTimer=null,lastRow=null;
-function renderQuick(focusIdx,caret){if(!openKey)return;const c=quickCat(),all=root.days[openKey]||[];
+function renderQuick(focusIdx,caret){if(!openKey)return;if($("qList").classList.contains("pick"))pickOn(false);const c=quickCat(),all=root.days[openKey]||[];
   const rows=all.map((it,i)=>({it,i})).filter(x=>catId(x.it.cat)===c);
   $("qList").innerHTML=rows.map(({it,i})=>`<li class="qr${it.d?" done":""}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}" data-i="${i}"><input type="checkbox" ${it.d?"checked":""} aria-label="完成">
     <input type="text" class="c-${esc(it.c||"w")}" value="${esc(it.t)}" aria-label="事項">
@@ -701,6 +711,23 @@ function flushQuick(){clearTimeout(qTimer);if(!openKey)return;const k=openKey,li
   const cleaned=list.filter(x=>x.t.trim()!=="");if(cleaned.length!==list.length){if(cleaned.length)root.days[k]=cleaned;else delete root.days[k];persist("d:"+k);render()}}
 const BELL_SVG='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
 const rowIdx=el=>{const li=el.closest(".qr");return li?li.dataset.i:null};
+/* 選取多筆一起複製 */
+function pickOn(v){$("qList").classList.toggle("pick",v);$("pickBar").hidden=!v;$("pickBtn").hidden=v;for(const x of $("qList").querySelectorAll(".picked"))x.classList.remove("picked");if(v&&document.activeElement)document.activeElement.blur();pickCount()}
+function pickCount(){const n=$("qList").querySelectorAll(".qr.picked").length;$("pickN").textContent=n?`已選 ${n} 筆`:"點選要複製的事項";$("pickCopy").textContent=n?`複製 ${n} 筆`:"複製"}
+$("pickBtn").addEventListener("click",()=>pickOn(true));
+$("pickCancel").addEventListener("click",()=>pickOn(false));
+$("pickAll").addEventListener("click",()=>{const rows=[...$("qList").querySelectorAll(".qr:not(.new)")],all=rows.every(r=>r.classList.contains("picked"));rows.forEach(r=>r.classList.toggle("picked",!all));pickCount()});
+$("qList").addEventListener("click",e=>{if(!$("qList").classList.contains("pick"))return;const li=e.target.closest(".qr:not(.new)");if(!li)return;e.preventDefault();e.stopPropagation();li.classList.toggle("picked");pickCount()},true);
+$("pickCopy").addEventListener("click",async()=>{const t=[...$("qList").querySelectorAll(".qr.picked input[type=text]")].map(i=>i.value).join("\n");if(!t){toast("請先點選要複製的事項");return}
+  let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(err){const ta=document.createElement("textarea");ta.value=t;ta.style.cssText="position:fixed;opacity:0";document.body.appendChild(ta);ta.select();try{ok=document.execCommand("copy")}catch(x){}ta.remove()}
+  const n=t.split("\n").length;pickOn(false);toast(ok?`已複製 ${n} 筆，可以貼到別天或其他地方`:"複製失敗，請再試一次")});
+/* 貼上多行：自動拆成多筆 */
+$("qList").addEventListener("paste",e=>{if(e.target.type!=="text"||!openKey)return;const raw=(e.clipboardData||window.clipboardData).getData("text");if(!raw||!/\n/.test(raw.trim()))return;
+  e.preventDefault();const lines=raw.replace(/\r/g,"").split("\n").map(x=>x.replace(/^\s*\d+[.、)]\s*/,"").trim()).filter(Boolean);if(!lines.length)return;
+  const k=openKey,r=rowIdx(e.target),list=(root.days[k]||[]).slice(),el=e.target;let at;
+  if(r==="new"||r==null){const first=(el.value.slice(0,el.selectionStart)+lines[0]+el.value.slice(el.selectionEnd)).trim();const add=[first,...lines.slice(1)].filter(Boolean).map(t=>({t,c:newColor,bg:newBg,d:false,cat:quickCat()}));at=list.length;list.push(...add)}
+  else{const i=+r,cur=list[i];list[i]={...cur,t:el.value.slice(0,el.selectionStart)+lines[0]+el.value.slice(el.selectionEnd)};list.splice(i+1,0,...lines.slice(1).map(t=>({t,c:cur.c||"w",bg:cur.bg||"",d:false,cat:cur.cat})));at=i}
+  root.days[k]=list;persist("d:"+k);render();renderQuick();renderItems();toast(`已貼上 ${lines.length} 筆`)});
 $("qList").addEventListener("focusin",e=>{const r=rowIdx(e.target);if(r!=null)lastRow=r});
 $("qList").addEventListener("input",e=>{if(e.target.type!=="text")return;const r=rowIdx(e.target),k=openKey;if(r==null||!k)return;
   if(r==="new"){if(qComposing||e.isComposing||!e.target.value)return;const list=(root.days[k]||[]).slice();
