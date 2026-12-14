@@ -352,7 +352,7 @@ button{cursor:pointer}
     <div class="pickbar" id="pickBar" hidden><span id="pickN">點選要複製的事項</span><button type="button" id="pickAll">全選</button><button type="button" class="pri" id="pickCopy">複製</button><button type="button" id="pickCancel">取消</button></div>
     <ul class="qlist" id="qList" hidden></ul>
     <div class="qed" id="qEd" contenteditable="true" role="textbox" aria-multiline="true" aria-label="這天的事項，一行一筆；可以一次反白好幾行複製" spellcheck="false" autocapitalize="off"></div></div>
-  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 43</div>
+  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 44</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
@@ -482,7 +482,9 @@ body.notes .fab{display:none}
   .qh{margin-bottom:6px;justify-content:flex-end}
   .qh:has(select[style*="none"]){display:none}
   .qlist{border:0;border-radius:16px;background:var(--panel);box-shadow:0 2px 14px rgb(0 0 0 / .08);padding:8px 14px;min-height:0}
-  .qed{border:0;border-radius:16px;background:var(--panel);box-shadow:0 2px 14px rgb(0 0 0 / .08);padding:4px 14px;min-height:120px;font-size:18px}
+  .qed{border:0;border-radius:16px;background:var(--panel);box-shadow:0 2px 14px rgb(0 0 0 / .08);padding:2px 12px;min-height:120px;font-size:17px;line-height:1.4}
+  .qed .ql{padding:7px 36px 7px 34px}
+  body.qfocus #palette2,body.qfocus #palette3{display:none}
   .qr{border-bottom:0;gap:12px}
   .qr input[type=text]{height:50px;font-size:18px}
   .qr input[type=text]:focus{background:none}
@@ -1161,9 +1163,13 @@ function qedCaret(el,pos){if(!el)return;try{QED.focus({preventScroll:true})}catc
 function qedCurLine(){const s=getSelection();if(!s.rangeCount)return null;let n=s.getRangeAt(0).startContainer;while(n&&n!==QED&&!(n.nodeType===1&&n.classList&&n.classList.contains("ql")&&n.parentNode===QED))n=n.parentNode;return n&&n!==QED?n:null}
 /* Enter 產生的新行會複製上一行的 data-i，這裡把重複的拿掉，變成新的一筆 */
 function qedDedupe(){const seen=new Set();for(const l of qedLines()){const i=l.dataset.i;if(i==null)continue;if(seen.has(i)){delete l.dataset.i;delete l.dataset.rl;l.classList.remove("done","rem");l.dataset.tpl=i}else seen.add(i)}}
-function qedSync(){clearTimeout(qedTimer);if(!openKey||qedComp)return;const k=openKey,c=quickCat(),all=root.days[k]||[];qedDedupe();
+function qedSplit(){const cur=qedCurLine();for(const l of qedLines()){const parts=l.innerText.replace(/\r/g,"").split("\n");const keep=parts.filter(x=>x.trim());if(keep.length<2)continue;
+    const cls=l.className.replace(/\s?\b(done|rem|nl)\b/g,"");l.textContent=keep[0];if(!keep[0])l.innerHTML="<br>";let last=l;
+    for(const t of keep.slice(1)){const d=document.createElement("div");d.className=cls;if(t)d.textContent=t;else d.innerHTML="<br>";last.after(d);last=d}
+    if(cur===l)qedCaret(last)}}
+function qedSync(){clearTimeout(qedTimer);if(!openKey||qedComp)return;const k=openKey,c=quickCat(),all=root.days[k]||[];qedSplit();qedDedupe();
   const ls=qedLines(),E=[],els=[];
-  for(const l of ls){const parts=l.innerText.replace(/\r/g,"").split("\n");const t0=parts.join(" ").trim();if(!t0)continue;
+  for(const l of ls){const t0=l.innerText.replace(/[\r\n]+/g," ").trim();if(!t0)continue;
     const i=l.dataset.i!=null?+l.dataset.i:null,base=i!=null&&all[i]&&catId(all[i].cat)===c?all[i]:null,tpl=l.dataset.tpl!=null?all[+l.dataset.tpl]:null;
     const cc=(l.className.match(/\bc-([wrgbop])\b/)||[])[1],bgc=(l.className.match(/\bbg-([yknsve])\b/)||[])[1]||"";
     E.push(base?{...base,t:t0}:{t:t0,c:cc||(tpl&&tpl.c)||newColor,bg:bgc||(tpl&&tpl.bg)||"",d:false,cat:c});els.push(l)}
@@ -1178,6 +1184,15 @@ function qedSync(){clearTimeout(qedTimer);if(!openKey||qedComp)return;const k=op
   if(before!==after){if(res.length)root.days[k]=res;else delete root.days[k];persist("d:"+k);render();renderItems()}
   qedEnsureTail()}
 function flushQuick(){qedSync()}
+QED.addEventListener("beforeinput",e=>{if(e.inputType==="insertLineBreak"){e.preventDefault();document.execCommand("insertParagraph")}});
+QED.addEventListener("focus",()=>document.body.classList.add("qfocus"));QED.addEventListener("blur",()=>document.body.classList.remove("qfocus"));
+/* 往下（往上）反白到邊緣時，自動捲動 */
+let qedScrollT=0;
+document.addEventListener("selectionchange",()=>{const s=getSelection();if(!s.rangeCount||s.isCollapsed||!QED.contains(s.focusNode))return;const now=Date.now();if(now-qedScrollT<120)return;
+  let rect;try{const r=document.createRange();r.setStart(s.focusNode,s.focusOffset);r.collapse(true);rect=r.getBoundingClientRect();if(!rect||(!rect.top&&!rect.bottom)){const el=s.focusNode.nodeType===1?s.focusNode:s.focusNode.parentElement;rect=el.getBoundingClientRect()}}catch(x){return}
+  const vv=window.visualViewport,vh=vv?vv.height+vv.offsetTop:innerHeight,top=vv?vv.offsetTop:0,sh=$("sheet");
+  if(rect.bottom>vh-70){sh.scrollBy(0,Math.max(36,rect.bottom-(vh-70)));qedScrollT=now}
+  else if(rect.top<top+70&&sh.scrollTop>0){sh.scrollBy(0,-Math.max(36,top+70-rect.top));qedScrollT=now}});
 QED.addEventListener("compositionstart",()=>{qedComp=true});
 QED.addEventListener("compositionend",()=>{qedComp=false;clearTimeout(qedTimer);qedTimer=setTimeout(qedSync,500)});
 QED.addEventListener("input",()=>{qedDedupe();const l=qedCurLine();if(l)lastRow=l.dataset.i!=null?l.dataset.i:"new";clearTimeout(qedTimer);if(!qedComp)qedTimer=setTimeout(qedSync,500)});
