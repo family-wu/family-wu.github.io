@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-14-1300">
+<meta name="build" content="2026-12-15-1200">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -573,11 +573,20 @@ var busy=false;
 (function(){try{var q=new URLSearchParams(location.search),g=q.get('go');
   if(!g){var st=q.get('liff.state');if(st){var m=/[?&]go=(\w+)/.exec(decodeURIComponent(st));if(m)g=m[1]}}
   if(g&&/^(month|bday|mem|cal|today|baby|weather|help)$/.test(g)){sessionStorage.setItem('go',g);if(store.get('session'))history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}})();
+/* 天氣小頁面：一天一張卡片，字大好讀，可以換地方 */
+function showWeather(r){var w=r.weather;
+  var h='<h2>🌤 '+(w?esc(w.city)+'天氣':'天氣')+'</h2>';
+  if(!w)h+='<p class="msg">'+esc(r.text||'天氣暫時查不到，等一下再試試 🙏')+'</p>';
+  else h+=w.days.map(function(d){return'<div style="display:flex;align-items:center;gap:14px;background:#fff4ec;border-radius:14px;padding:12px 14px;margin:8px 0;text-align:left"><div style="font-size:2.8rem;line-height:1">'+esc(d.icon)+'</div><div style="flex:1"><div style="font-weight:700;font-size:1.05rem">'+esc(d.name)+'　'+esc(d.date)+'</div><div style="font-size:1.2rem;font-weight:700;margin-top:2px">'+esc(d.desc)+'　'+d.lo+'～'+d.hi+'°C</div><div style="color:#6e5a55;margin-top:2px">☔ 下雨機率 '+(d.rain==null?'-':d.rain)+'%</div>'+(d.rain>=50?'<div style="color:#b3261e;font-weight:700;margin-top:2px">☂️ 記得帶傘</div>':'')+'</div></div>'}).join('');
+  h+='<label for="wCity" style="margin-top:10px">看別的地方</label><select id="wCity">'+(r.cities||[]).map(function(c){return'<option'+(w&&w.city===c?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select>';
+  h+='<button class="big-btn" id="sOk" style="min-height:64px;margin-top:14px">好</button>';
+  sheet(h);$('sOk').onclick=closeSheet;
+  $('wCity').onchange=function(){var c=this.value;this.disabled=true;api('helperPage','weather',c).then(showWeather,function(){done('網路不穩，請再試一次')})}}
 function runGo(){var g=null;try{g=sessionStorage.getItem('go');sessionStorage.removeItem('go')}catch(e){}if(!g)return;
   if(g==='cal'){location.hash='cal';return}
   if(g==='mem'){api('helperPage','mem').then(function(r){if(!r||!r.id){done('相簿裡還沒有可以回憶的照片');return}openAfter=r.id;if(location.hash==='#album-'+r.album)route();else location.hash='album-'+r.album},function(){});return}
   if(location.hash)location.hash='';
-  api('helperPage',g).then(function(r){if(!r)return;sheet('<h2>'+esc(r.title)+'</h2><p class="msg" style="white-space:pre-wrap;text-align:left;line-height:1.7">'+esc(r.text)+'</p>'+(r.img?'<img alt="" src="'+esc(r.img)+'" style="display:block;width:100%;border-radius:12px;margin:8px 0 12px">':'')+'<button class="big-btn" id="sOk" style="min-height:64px">好</button>');$('sOk').onclick=closeSheet},function(e){if(e&&e.code!=='auth')done('網路不穩，請再試一次')})}
+  api('helperPage',g).then(function(r){if(!r)return;if(r.cities){showWeather(r);return}sheet('<h2>'+esc(r.title)+'</h2><p class="msg" style="white-space:pre-wrap;text-align:left;line-height:1.7">'+esc(r.text)+'</p>'+(r.img?'<img alt="" src="'+esc(r.img)+'" style="display:block;width:100%;border-radius:12px;margin:8px 0 12px">':'')+'<button class="big-btn" id="sOk" style="min-height:64px">好</button>');$('sOk').onclick=closeSheet},function(e){if(e&&e.code!=='auth')done('網路不穩，請再試一次')})}
 function load(){if(busy||!store.get('session'))return;busy=true;
   apiR(25000,'getData',[],4).then(function(d){busy=false;D=d;loaded=true;route();runGo();if(cur>=0)show(Math.min(cur,list.length-1))},
     function(e){busy=false;if(e.code!=='auth'&&e.code!=='notmember')done('網路不穩，請按「重新整理」')})}
