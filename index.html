@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-15-1225">
+<meta name="build" content="2026-12-15-1250">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -309,6 +309,7 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
       <a class="btn" id="allBtn" target="_blank" rel="noopener">整本下載</a>
       <button class="btn" id="scanBtn">🔍 整本自動認人</button>
       <button class="btn" id="pickBtn">🧩 選照片做九宮格拼貼圖</button>
+      <button class="btn" id="moveBtn">📦 選多張照片搬移到⋯</button>
     </div>
   </header>
   <nav class="jump" id="jump" aria-label="照片大小、跳到月份" hidden></nav>
@@ -354,6 +355,7 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
     <div class="extra" id="vext" hidden>
       <a class="btn" id="vdown" target="_blank" rel="noopener">下載</a>
       <button class="btn" id="vedit">修改</button>
+      <button class="btn" id="vmove">📦 搬移照片到⋯</button>
       <button class="btn" id="vdel">刪除</button>
       <button class="btn" id="vppl2">👥 標人名</button>
       <button class="btn" id="vcol">🧩 拼貼圖</button>
@@ -363,7 +365,7 @@ textarea{width:100%;font:1.05rem "Noto Sans TC",sans-serif;padding:14px;border-r
   </div>
 </div>
 
-<div class="pickbar" id="pickBar"><b id="pkCount">點照片選擇（最多 9 張）</b><button class="btn" id="pkCancel">取消</button><button class="btn main" id="pkGo">做拼貼 ▶</button></div>
+<div class="pickbar" id="pickBar"><b id="pkCount">點照片選擇（最多 9 張）</b><button class="btn" id="pkAll" hidden>全選</button><button class="btn" id="pkCancel">取消</button><button class="btn main" id="pkGo">做拼貼 ▶</button></div>
 <div class="sheet" id="sheet"><div class="card" id="card"></div></div>
 
 <script>
@@ -655,14 +657,26 @@ $('vcover').onclick=function(){var p=list[cur];if(!coverOk(p)||A.cover===p.id)re
   api('setCover',a.id,p.id).then(function(){a.cover=p.id;coverShow(list[cur]);done('好了！這張已經是「'+a.name+'」的封面')},function(e){coverShow(list[cur]);if(e&&e.code!=='auth')done('網路不穩，請再試一次')})};
 $('vcol').onclick=function(){var p=list[cur];if(!p)return;var ps=list.filter(function(q){return q.taken===p.taken&&q.kind!=='video'});
   var k=ps.indexOf(p);if(ps.length>9){var st=Math.max(0,Math.min(k-4,ps.length-9));ps=ps.slice(st,st+9)}makeCollage(ps,pretty(p.taken),p.taken)};
-var picking=false,picked=[];
-$('pickBtn').onclick=function(){picking=true;picked=[];document.body.classList.add('picking');document.querySelector('#one .top').classList.remove('open');pkUpd();window.scrollTo({top:document.getElementById('album').offsetTop-10,behavior:'smooth'})};
+var picking=false,picked=[],pickFor='collage';
+$('moveBtn').onclick=function(){pickFor='move';pickStart()};
+$('pickBtn').onclick=function(){pickFor='collage';pickStart()};
+function pickStart(){picking=true;picked=[];document.body.classList.add('picking');document.querySelector('#one .top').classList.remove('open');pkUpd();window.scrollTo({top:document.getElementById('album').offsetTop-10,behavior:'smooth'})}
 function pickEnd(){picking=false;picked=[];document.body.classList.remove('picking');$$('#album .ph.pk').forEach(function(b){b.classList.remove('pk');var x=b.querySelector('.pkn');if(x)x.remove()})}
-function pkUpd(){$('pkCount').textContent=picked.length?'已選 '+picked.length+' / 9 張':'點照片選擇（最多 9 張）';$('pkGo').disabled=!picked.length;
+function pkUpd(){var mv=pickFor==='move';$('pkCount').textContent=mv?(picked.length?'已選 '+picked.length+' 張':'點照片選要搬的'):(picked.length?'已選 '+picked.length+' / 9 張':'點照片選擇（最多 9 張）');$('pkGo').disabled=!picked.length;$('pkGo').textContent=mv?'搬移到⋯ ▶':'做拼貼 ▶';$('pkAll').hidden=!mv;$('pkAll').textContent=mv&&picked.length===list.length?'全不選':'全選';
   $$('#album .ph').forEach(function(b){var k=picked.indexOf(+b.dataset.i),x=b.querySelector('.pkn');b.classList.toggle('pk',k>=0);if(k>=0){if(!x){x=document.createElement('span');x.className='pkn';b.appendChild(x)}x.textContent=k+1}else if(x)x.remove()})}
-function pickToggle(b){var i=+b.dataset.i,k=picked.indexOf(i);if(k>=0)picked.splice(k,1);else{if(list[i].kind==='video'){done('影片不能放進拼貼圖，請選照片');return}if(picked.length>=9){done('最多選 9 張');return}picked.push(i)}pkUpd()}
+function pickToggle(b){var i=+b.dataset.i,k=picked.indexOf(i);if(k>=0)picked.splice(k,1);else if(pickFor==='move')picked.push(i);else{if(list[i].kind==='video'){done('影片不能放進拼貼圖，請選照片');return}if(picked.length>=9){done('最多選 9 張');return}picked.push(i)}pkUpd()}
 $('pkCancel').onclick=pickEnd;
+$('pkAll').onclick=function(){picked=picked.length===list.length?[]:list.map(function(_,i){return i});pkUpd()};
+/* 搬照片到別本相簿（一張或多張） */
+function moveSheet(ps,after){var from=A&&!A.fav&&!A.person?A.id:'';
+  var opts='<option value="">— 請選一本相簿 —</option>'+D.albums.filter(function(a){return a.id!==from}).map(function(a){return'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>'}).join('');
+  sheet('<h2>📦 搬移 '+ps.length+' 個照片/影片</h2><label for="sAl">放在哪本相簿</label><select id="sAl">'+opts+'</select><div class="row2"><button class="btn" id="sNo">取消</button><button class="btn main" id="sYes">搬過去</button></div>');
+  $('sNo').onclick=closeSheet;
+  $('sYes').onclick=function(){var al=$('sAl').value;if(!al){$('sAl').focus();return}var to=D.albums.filter(function(a){return a.id===al})[0];$('sYes').disabled=true;$('sYes').textContent='搬移中…';
+    api('movePhotos',ps.map(function(p){return p.id}),al).then(function(){ps.forEach(function(p){p.album=al});closeSheet();if(after)after();renderAlbum();load();done('好了！已經把 '+ps.length+' 個搬到「'+(to?to.name:'')+'」')},function(e){$('sYes').disabled=false;$('sYes').textContent='搬過去';if(e.code!=='auth')done('沒有搬成功，請再試一次')})}}
+$('vmove').onclick=function(){var p=list[cur];if(!p)return;moveSheet([p],closeV)};
 $('pkGo').onclick=function(){if(!picked.length)return;var ps=picked.map(function(i){return list[i]});
+  if(pickFor==='move'){moveSheet(ps,pickEnd);return}
   sheet('<h2>🧩 拼貼圖標題</h2><label for="pkT">寫一行標題（可以不寫）</label><input id="pkT" maxlength="20" placeholder="例如：Star 滿 3 個月、越南旅行"><div class="row2"><button class="btn" id="sNo">取消</button><button class="btn main" id="sYes">開始拼</button></div>');
   $('sNo').onclick=closeSheet;$('sYes').onclick=function(){var t=$('pkT').value.trim();pickEnd();makeCollage(ps,t||(A?A.name.replace(/^⭐ |^❤️ /,''):'吳家相簿'),ps[0].taken)}};
 function makeCollage(ps,title,stamp){
