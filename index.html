@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="2026-12-15-1200">
+<meta name="build" content="2026-12-15-1215">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>吳家相簿</title>
 <meta name="theme-color" content="#d23a2a">
@@ -578,10 +578,18 @@ function showWeather(r){var w=r.weather;
   var h='<h2>🌤 '+(w?esc(w.city)+'天氣':'天氣')+'</h2>';
   if(!w)h+='<p class="msg">'+esc(r.text||'天氣暫時查不到，等一下再試試 🙏')+'</p>';
   else h+=w.days.map(function(d){return'<div style="display:flex;align-items:center;gap:14px;background:#fff4ec;border-radius:14px;padding:12px 14px;margin:8px 0;text-align:left"><div style="font-size:2.8rem;line-height:1">'+esc(d.icon)+'</div><div style="flex:1"><div style="font-weight:700;font-size:1.05rem">'+esc(d.name)+'　'+esc(d.date)+'</div><div style="font-size:1.2rem;font-weight:700;margin-top:2px">'+esc(d.desc)+'　'+d.lo+'～'+d.hi+'°C</div><div style="color:#6e5a55;margin-top:2px">☔ 下雨機率 '+(d.rain==null?'-':d.rain)+'%</div>'+(d.rain>=50?'<div style="color:#b3261e;font-weight:700;margin-top:2px">☂️ 記得帶傘</div>':'')+'</div></div>'}).join('');
-  h+='<label for="wCity" style="margin-top:10px">看別的地方</label><select id="wCity">'+(r.cities||[]).map(function(c){return'<option'+(w&&w.city===c?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select>';
+  var cur=w?(w.key||w.city):'',opt=function(c){return'<option value="'+esc(c)+'"'+(cur===c?' selected':'')+'>'+esc(c)+'</option>'},known=(r.cities||[]).concat(r.world||[]);
+  h+='<label for="wCity" style="margin-top:10px">看別的地方</label><select id="wCity">'+(cur&&known.indexOf(cur)<0?'<option value="'+esc(cur)+'" selected>'+esc(w.city)+'</option>':'')+'<optgroup label="台灣">'+(r.cities||[]).map(opt).join('')+'</optgroup>'+(r.world?'<optgroup label="國外">'+r.world.map(opt).join('')+'</optgroup>':'')+'<option value="?">🔍 找其他地方…</option></select>';
   h+='<button class="big-btn" id="sOk" style="min-height:64px;margin-top:14px">好</button>';
   sheet(h);$('sOk').onclick=closeSheet;
-  $('wCity').onchange=function(){var c=this.value;this.disabled=true;api('helperPage','weather',c).then(showWeather,function(){done('網路不穩，請再試一次')})}}
+  $('wCity').onchange=function(){var c=this.value;if(c==='?'){citySearch(r);return}this.disabled=true;api('helperPage','weather',c).then(showWeather,function(){done('網路不穩，請再試一次')})}}
+function citySearch(r0){sheet('<h2>🔍 找其他地方</h2><label for="wq">輸入城市名字（中文或英文都可以）</label><input id="wq" maxlength="40" placeholder="例如：京都、巴塞隆納、Seattle" enterkeyhint="search"><button class="big-btn" id="wGo" style="min-height:56px;margin-top:10px">找</button><div id="wRes" style="margin-top:10px"></div><button class="btn" id="wBack" style="width:100%;margin-top:10px">回上一頁</button>');
+  $('wBack').onclick=function(){showWeather(r0)};
+  var go=function(){var q=$('wq').value.trim();if(!q){$('wq').focus();return}$('wRes').innerHTML='<p class="hint">找找看…</p>';
+    api('helperPage','citysearch',q).then(function(x){var f=(x&&x.found)||[];$('wRes').innerHTML=f.length?f.map(function(c){return'<button class="btn" data-wk="'+esc(c.key)+'" style="width:100%;margin:4px 0;text-align:left;min-height:52px"><b>'+esc(c.name)+'</b>　<small>'+esc(c.where)+'</small></button>'}).join(''):'<p class="hint">找不到這個地方，換個寫法試試看（例如英文名字）</p>'},function(){$('wRes').innerHTML='<p class="hint">網路不穩，請再試一次</p>'})};
+  $('wGo').onclick=go;$('wq').onkeydown=function(e){if(e.key==='Enter')go()};
+  $('wRes').onclick=function(e){var b=e.target.closest('[data-wk]');if(!b)return;b.disabled=true;api('helperPage','weather',b.dataset.wk).then(showWeather,function(){done('網路不穩，請再試一次')})};
+  setTimeout(function(){$('wq').focus()},100)}
 function runGo(){var g=null;try{g=sessionStorage.getItem('go');sessionStorage.removeItem('go')}catch(e){}if(!g)return;
   if(g==='cal'){location.hash='cal';return}
   if(g==='mem'){api('helperPage','mem').then(function(r){if(!r||!r.id){done('相簿裡還沒有可以回憶的照片');return}openAfter=r.id;if(location.hash==='#album-'+r.album)route();else location.hash='album-'+r.album},function(){});return}
