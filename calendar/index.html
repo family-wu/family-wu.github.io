@@ -352,7 +352,7 @@ button{cursor:pointer}
     <div class="pickbar" id="pickBar" hidden><span id="pickN">點選要複製的事項</span><button type="button" id="pickAll">全選</button><button type="button" class="pri" id="pickCopy">複製</button><button type="button" id="pickCancel">取消</button></div>
     <ul class="qlist" id="qList" hidden></ul>
     <div class="qed" id="qEd" contenteditable="true" role="textbox" aria-multiline="true" aria-label="這天的事項，一行一筆；可以一次反白好幾行複製" spellcheck="false" autocapitalize="off"></div></div>
-  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 45</div>
+  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 46</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
@@ -1156,44 +1156,49 @@ const PRE_TXT={"0":"準時","10":"前10分","30":"前30分","60":"前1小時","1
 function remLabel(r){return r.time||""}
 let remKey=null,remIdx=null,remHash="";
 $("qList").addEventListener("click",e=>{const b=e.target.closest("[data-rem]");if(!b)return;e.preventDefault();openRem(openKey,+b.dataset.rem)});
-/* ---------- 單日編輯：整塊可反白的文字區（一行一筆，可一次反白多行複製） ---------- */
-const QED=$("qEd");let qedTimer=null,qedComp=false;
-function qedLines(){const out=[];for(const n of [...QED.childNodes]){if(n.nodeType===3){if(n.textContent.trim()){const d=document.createElement("div");d.className="ql";n.replaceWith(d);d.appendChild(n);out.push(d)}else n.remove();continue}
-  if(n.nodeType===1){if(n.tagName==="BR"){n.remove();continue}if(!n.classList.contains("ql"))n.classList.add("ql");out.push(n)}}return out}
+/* ---------- 單日編輯：整塊可反白的文字區（一行一筆，可一次反白多行複製） ----------
+   打字（尤其注音選字）時完全不去動畫面上的文字結構，只在停手、選完字或離開時才存檔，避免打斷輸入法。 */
+const QED=$("qEd");let qedTimer=null,qedComp=false;const qMap=new WeakMap();
+const qIdx=n=>{const v=qMap.get(n);return v==null?null:v};
+/* 讀取每一行（不改動畫面） */
+function qedNodes(){const out=[];for(const n of QED.childNodes){if(n.nodeType===3){if(n.textContent.trim())out.push(n)}else if(n.nodeType===1&&n.tagName!=="BR")out.push(n)}return out}
+const qText=n=>(n.nodeType===3?n.textContent:n.innerText).replace(/[\r\n]+/g," ").trim();
+/* 整理結構：只在沒在打字時做（離開編輯區、重新顯示時） */
+function qedNormalize(){for(const n of [...QED.childNodes]){if(n.nodeType===3){if(n.textContent.trim()){const d=document.createElement("div");d.className="ql c-"+newColor;n.replaceWith(d);d.appendChild(n);const i=qIdx(n);if(i!=null)qMap.set(d,i)}else n.remove();continue}
+    if(n.nodeType===1){if(n.tagName==="BR"){n.remove();continue}n.classList.add("ql");
+      const parts=n.innerText.replace(/\r/g,"").split("\n").filter(x=>x.trim());if(parts.length>1){const cls=n.className.replace(/\s?\b(done|rem|nl)\b/g,"");n.textContent=parts[0];let last=n;for(const t of parts.slice(1)){const d=document.createElement("div");d.className=cls;d.textContent=t;last.after(d);last=d}}}}}
 function qedLineHTML(it,i){const cc=/^[rgbop]$/.test(it.c||"")?it.c:"w",bg=it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:"";
   return`<div class="ql c-${cc}${bg}${it.d?" done":""}${it.rem?" rem":""}" data-i="${i}"${it.rem?` data-rl="${esc(remLabel(it.rem))}"`:""}>${esc(it.t)||"<br>"}</div>`}
-function qedEnsureTail(){const ls=qedLines();const last=ls[ls.length-1];if(!last||last.textContent.trim()){QED.insertAdjacentHTML("beforeend",`<div class="ql c-${newColor}${newBg?" bg-"+newBg:""} nl"><br></div>`)}}
+function qedEnsureTail(){const ls=qedNodes();const last=ls[ls.length-1];if(!last||qText(last)){QED.insertAdjacentHTML("beforeend",`<div class="ql c-${newColor}${newBg?" bg-"+newBg:""} nl"><br></div>`)}}
+function qedStyle(l,it,i){if(l.nodeType!==1)return;l.dataset.i=i;l.className="ql c-"+(/^[rgbop]$/.test(it.c||"")?it.c:"w")+(it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:"")+(it.d?" done":"")+(it.rem?" rem":"");
+  if(it.rem)l.dataset.rl=remLabel(it.rem);else delete l.dataset.rl}
 function renderQuick(focusIdx,caret){if(!openKey)return;const focused=QED.contains(document.activeElement)||document.activeElement===QED;if(focused&&focusIdx==null)return;
   const c=quickCat(),all=root.days[openKey]||[];
-  QED.innerHTML=all.map((it,i)=>({it,i})).filter(x=>catId(x.it.cat)===c).map(({it,i})=>qedLineHTML(it,i)).join("");qedEnsureTail();
-  if(focusIdx!=null){const el=focusIdx==="new"?QED.lastElementChild:QED.querySelector(`.ql[data-i="${focusIdx}"]`)||QED.lastElementChild;qedCaret(el,caret)}}
+  QED.innerHTML=all.map((it,i)=>({it,i})).filter(x=>catId(x.it.cat)===c).map(({it,i})=>qedLineHTML(it,i)).join("");
+  for(const l of QED.children)if(l.dataset.i!=null)qMap.set(l,+l.dataset.i);qedEnsureTail();
+  if(focusIdx!=null){const el=focusIdx==="new"?QED.lastElementChild:[...QED.children].find(l=>qIdx(l)===+focusIdx)||QED.lastElementChild;qedCaret(el,caret)}}
 function qedCaret(el,pos){if(!el)return;try{QED.focus({preventScroll:true})}catch(e){}const r=document.createRange(),s=getSelection();
   if(pos==null){r.selectNodeContents(el);r.collapse(false)}else{const tn=el.firstChild&&el.firstChild.nodeType===3?el.firstChild:null;if(tn){r.setStart(tn,Math.min(pos,tn.length));r.collapse(true)}else{r.selectNodeContents(el);r.collapse(true)}}
   s.removeAllRanges();s.addRange(r)}
-function qedCurLine(){const s=getSelection();if(!s.rangeCount)return null;let n=s.getRangeAt(0).startContainer;while(n&&n!==QED&&!(n.nodeType===1&&n.classList&&n.classList.contains("ql")&&n.parentNode===QED))n=n.parentNode;return n&&n!==QED?n:null}
-/* Enter 產生的新行會複製上一行的 data-i，這裡把重複的拿掉，變成新的一筆 */
-function qedDedupe(){const seen=new Set();for(const l of qedLines()){const i=l.dataset.i;if(i==null)continue;if(seen.has(i)){delete l.dataset.i;delete l.dataset.rl;l.classList.remove("done","rem");l.dataset.tpl=i}else seen.add(i)}}
-function qedSplit(){const cur=qedCurLine();for(const l of qedLines()){const parts=l.innerText.replace(/\r/g,"").split("\n");const keep=parts.filter(x=>x.trim());if(keep.length<2)continue;
-    const cls=l.className.replace(/\s?\b(done|rem|nl)\b/g,"");l.textContent=keep[0];if(!keep[0])l.innerHTML="<br>";let last=l;
-    for(const t of keep.slice(1)){const d=document.createElement("div");d.className=cls;if(t)d.textContent=t;else d.innerHTML="<br>";last.after(d);last=d}
-    if(cur===l)qedCaret(last)}}
-function qedSync(){clearTimeout(qedTimer);if(!openKey||qedComp)return;const k=openKey,c=quickCat(),all=root.days[k]||[];qedSplit();qedDedupe();
-  const ls=qedLines(),E=[],els=[];
-  for(const l of ls){const t0=l.innerText.replace(/[\r\n]+/g," ").trim();if(!t0)continue;
-    const i=l.dataset.i!=null?+l.dataset.i:null,base=i!=null&&all[i]&&catId(all[i].cat)===c?all[i]:null,tpl=l.dataset.tpl!=null?all[+l.dataset.tpl]:null;
-    const cc=(l.className.match(/\bc-([wrgbop])\b/)||[])[1],bgc=(l.className.match(/\bbg-([yknsve])\b/)||[])[1]||"";
-    E.push(base?{...base,t:t0}:{t:t0,c:cc||(tpl&&tpl.c)||newColor,bg:bgc||(tpl&&tpl.bg)||"",d:false,cat:c});els.push(l)}
+function qedCurLine(){const s=getSelection();if(!s.rangeCount)return null;let n=s.getRangeAt(0).startContainer;while(n&&n.parentNode!==QED&&n!==QED)n=n.parentNode;return n&&n!==QED?n:null}
+const qedFocused=()=>QED.contains(document.activeElement)||document.activeElement===QED;
+function qedSync(){clearTimeout(qedTimer);if(!openKey||qedComp)return;const k=openKey,c=quickCat(),all=root.days[k]||[];
+  const focused=qedFocused();if(!focused)qedNormalize();
+  const cur=focused?qedCurLine():null,ls=qedNodes(),E=[],els=[],used=new Set();
+  for(const l of ls){const t0=qText(l);if(!t0)continue;let i=qIdx(l);if(i!=null&&(used.has(i)||!all[i]||catId(all[i].cat)!==c))i=null;if(i!=null)used.add(i);
+    const tpl=l.nodeType===1&&l.dataset.i!=null?all[+l.dataset.i]:null;
+    const cc=l.nodeType===1?(l.className.match(/\bc-([wrgbop])\b/)||[])[1]:null,bgc=l.nodeType===1?(l.className.match(/\bbg-([yknsve])\b/)||[])[1]:"";
+    E.push(i!=null?{...all[i],t:t0}:{t:t0,c:cc||(tpl&&tpl.c)||newColor,bg:bgc||(tpl&&tpl.bg)||"",d:false,cat:c});els.push(l)}
   const pos=all.map((it,i)=>catId(it.cat)===c?i:-1).filter(i=>i>=0);
   const res=[];let j=0;const lastP=pos.length?pos[pos.length-1]:all.length-1;const where=[];
   all.forEach((it,i)=>{if(pos.includes(i)){if(j<E.length){where[j]=res.length;res.push(E[j++])}}else res.push(it);
     if(i===lastP)while(j<E.length){where[j]=res.length;res.push(E[j++])}});
   while(j<E.length){where[j]=res.length;res.push(E[j++])}
-  const before=JSON.stringify(all),after=JSON.stringify(res);
-  els.forEach((l,n)=>{l.dataset.i=where[n];delete l.dataset.tpl;l.classList.remove("nl")});
-  for(const l of ls)if(!l.textContent.trim()){delete l.dataset.i;delete l.dataset.tpl}
-  if(before!==after){if(res.length)root.days[k]=res;else delete root.days[k];persist("d:"+k);render();renderItems()}
-  qedEnsureTail()}
-function flushQuick(){qedSync()}
+  els.forEach((l,n)=>{qMap.set(l,where[n]);if(l!==cur)qedStyle(l,res[where[n]],where[n])});
+  for(const l of ls)if(!qText(l)&&l!==cur&&l.nodeType===1){delete l.dataset.i;delete l.dataset.rl;l.classList.remove("done","rem")}
+  if(JSON.stringify(all)!==JSON.stringify(res)){if(res.length)root.days[k]=res;else delete root.days[k];persist("d:"+k);render();renderItems()}
+  if(!focused||(cur&&cur!==QED.lastChild))qedEnsureTail()}
+function flushQuick(){qedComp=false;qedSync()}
 QED.addEventListener("beforeinput",e=>{if(e.inputType==="insertLineBreak"){e.preventDefault();document.execCommand("insertParagraph")}});
 QED.addEventListener("focus",()=>document.body.classList.add("qfocus"));QED.addEventListener("blur",()=>document.body.classList.remove("qfocus"));
 /* 往下（往上）反白到邊緣時，自動捲動 */
@@ -1203,19 +1208,22 @@ document.addEventListener("selectionchange",()=>{const s=getSelection();if(!s.ra
   const vv=window.visualViewport,vh=vv?vv.height+vv.offsetTop:innerHeight,top=vv?vv.offsetTop:0,sh=$("sheet");
   if(rect.bottom>vh-70){sh.scrollBy(0,Math.max(36,rect.bottom-(vh-70)));qedScrollT=now}
   else if(rect.top<top+70&&sh.scrollTop>0){sh.scrollBy(0,-Math.max(36,top+70-rect.top));qedScrollT=now}});
-QED.addEventListener("compositionstart",()=>{qedComp=true});
-QED.addEventListener("compositionend",()=>{qedComp=false;clearTimeout(qedTimer);qedTimer=setTimeout(qedSync,500)});
-QED.addEventListener("input",()=>{qedDedupe();const l=qedCurLine();if(l)lastRow=l.dataset.i!=null?l.dataset.i:"new";clearTimeout(qedTimer);if(!qedComp)qedTimer=setTimeout(qedSync,500)});
-QED.addEventListener("focusout",()=>{qedComp=false;setTimeout(()=>{if(!QED.contains(document.activeElement))qedSync()},0)});
-document.addEventListener("selectionchange",()=>{if(!QED.contains(document.activeElement)&&document.activeElement!==QED)return;const l=qedCurLine();if(l)lastRow=l.dataset.i!=null?l.dataset.i:"new"});
+QED.addEventListener("compositionstart",()=>{qedComp=true;clearTimeout(qedTimer)});
+QED.addEventListener("compositionend",()=>{qedComp=false;clearTimeout(qedTimer);qedTimer=setTimeout(qedSync,900)});
+QED.addEventListener("input",e=>{
+  if(e.isComposing||e.inputType==="insertCompositionText"){qedComp=true;clearTimeout(qedTimer);return}
+  if(e.inputType==="insertParagraph"){/* Enter 產生的新行：不要沿用上一行的完成、提醒狀態 */const l=qedCurLine();if(l&&l.nodeType===1){delete l.dataset.rl;l.classList.remove("done","rem","nl")}}
+  const l=qedCurLine();if(l)lastRow=qIdx(l)!=null?String(qIdx(l)):"new";clearTimeout(qedTimer);if(!qedComp)qedTimer=setTimeout(qedSync,900)});
+QED.addEventListener("focusout",()=>{setTimeout(()=>{if(!qedFocused()){qedComp=false;qedSync()}},0)});
+document.addEventListener("selectionchange",()=>{if(!qedFocused())return;const l=qedCurLine();if(l)lastRow=qIdx(l)!=null?String(qIdx(l)):"new"});
 /* 貼上：只貼純文字，多行自動拆成多筆 */
 QED.addEventListener("paste",e=>{e.preventDefault();const raw=((e.clipboardData||window.clipboardData).getData("text")||"").replace(/\r/g,"");if(!raw)return;
   const lines=raw.split("\n").map(x=>x.replace(/^\s*\d+[.、)]\s*/,"").replace(/\s+$/,""));while(lines.length>1&&!lines[lines.length-1].trim())lines.pop();
-  lines.forEach((t,n)=>{if(n)document.execCommand("insertParagraph");if(t)document.execCommand("insertText",false,t)});qedDedupe();qedSync()});
+  lines.forEach((t,n)=>{if(n){document.execCommand("insertParagraph");const l=qedCurLine();if(l&&l.nodeType===1){delete l.dataset.rl;l.classList.remove("done","rem","nl")}}if(t)document.execCommand("insertText",false,t)});qedComp=false;qedSync()});
 /* 左邊圓圈：完成；右邊鈴鐺：秘書提醒 */
 function qedHit(e,pt){const l=e.target.closest&&e.target.closest(".ql");if(!l||l.parentNode!==QED||l.dataset.i==null)return null;const r=l.getBoundingClientRect(),x=pt.clientX-r.left;
   if(x<34)return{l,act:"done"};if(x>r.width-40)return{l,act:"rem"};return null}
-function qedAct(h){qedSync();const i=+h.l.dataset.i,k=openKey;if(!root.days[k]||!root.days[k][i])return;
+function qedAct(h){qedComp=false;qedSync();const i=qIdx(h.l),k=openKey;if(i==null||!root.days[k]||!root.days[k][i])return;
   if(h.act==="done"){const list=root.days[k].slice();list[i]={...list[i],d:!list[i].d};root.days[k]=list;persist("d:"+k);render();renderItems();h.l.classList.toggle("done",list[i].d)}
   else openRem(k,i)}
 let qedTouch=null;
@@ -1223,9 +1231,9 @@ QED.addEventListener("touchstart",e=>{const t=e.touches[0];qedTouch={x:t.clientX
 QED.addEventListener("touchend",e=>{const s=qedTouch;qedTouch=null;if(!s||!s.h)return;const t=e.changedTouches[0];if(Math.abs(t.clientX-s.x)>10||Math.abs(t.clientY-s.y)>10)return;e.preventDefault();qedAct(s.h)});
 QED.addEventListener("mousedown",e=>{const h=qedHit(e,e);if(!h)return;e.preventDefault();qedAct(h)});
 /* 改顏色後，同步這一行的樣式 */
-for(const id of ["palette","palette2"])$(id).addEventListener("click",()=>setTimeout(()=>{const all=root.days[openKey]||[];for(const l of qedLines()){const i=l.dataset.i;if(i==null||!all[+i])continue;const it=all[+i];
+for(const id of ["palette","palette2"])$(id).addEventListener("click",()=>setTimeout(()=>{const all=root.days[openKey]||[];for(const l of qedNodes()){if(l.nodeType!==1)continue;const i=qIdx(l);if(i==null||!all[i])continue;const it=all[i];
   l.className=l.className.replace(/\s?\b(c-\w|bg-\w)\b/g,"")+` c-${/^[rgbop]$/.test(it.c||"")?it.c:"w"}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}`}
-  const l=qedCurLine();if(l&&l.dataset.i==null){l.className=l.className.replace(/\s?\b(c-\w|bg-\w)\b/g,"")+` c-${newColor}${newBg?" bg-"+newBg:""}`}},0));
+  const l=qedCurLine();if(l&&l.nodeType===1&&qIdx(l)==null){l.className=l.className.replace(/\s?\b(c-\w|bg-\w)\b/g,"")+` c-${newColor}${newBg?" bg-"+newBg:""}`}},0));
 
 function openRem(k,i){const it=root.days[k]&&root.days[k][i];if(!it)return;remKey=k;remIdx=i;
   const guess=(it.t.match(/(\d{1,2})[:：](\d{2})/)||[]);const r=it.rem||{};
