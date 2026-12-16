@@ -352,7 +352,7 @@ button{cursor:pointer}
     <div class="pickbar" id="pickBar" hidden><span id="pickN">點選要複製的事項</span><button type="button" id="pickAll">全選</button><button type="button" class="pri" id="pickCopy">複製</button><button type="button" id="pickCancel">取消</button></div>
     <ul class="qlist" id="qList" hidden></ul>
     <div class="qed" id="qEd" contenteditable="true" role="textbox" aria-multiline="true" aria-label="這天的事項，一行一筆；可以一次反白好幾行複製" spellcheck="false" autocapitalize="off"></div></div>
-  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 47</div>
+  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 48</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
@@ -472,6 +472,7 @@ body.notes .fab{display:none}
 @media(max-width:700px){
   .sheet{top:0;bottom:0;height:100%;height:100dvh;border-radius:0;transform:none;display:none;transition:none;box-shadow:none}
   .sheet.on{display:flex}
+  body.sheeton #calView,body.sheeton .tabbar,body.sheeton .fab{visibility:hidden}
   .sh-h{align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;border-bottom:0}
   .sh-h h2{font-size:20px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
   .sh-h p{text-align:center;font-size:13px}
@@ -706,9 +707,9 @@ function openDay(k){openKey=k;selKey=k;setTimeout(syncDayBg,0);const d=fromKey(k
   $("shSub").textContent=[l?`農曆${l.mName}${l.dName}`:"",fs,tm,holOf(k)?`🏖 放假${holOf(k)==="補假"?"（補假）":holOf(k)==="連假"?"（連假）":""}`:""].filter(Boolean).join(" · ");
   addCatSel=filter!=="all"?filter:(addCatSel&&calCats().some(c=>c.id===addCatSel)?addCatSel:calCats()[0].id);
   if(QED.contains(document.activeElement)||document.activeElement===QED){qedSync();document.activeElement.blur()}lastRow=null;
-  renderItems();renderQuick();$("sheet").classList.add("on");$("veil").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
+  renderItems();renderQuick();$("sheet").classList.add("on");document.body.classList.add("sheeton");$("veil").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
   if(isDesk())setTimeout(()=>qedCaret(QED.lastElementChild),30)}
-function closeDay(){flushQuick();if($("sheet").contains(document.activeElement))document.activeElement.blur();openKey=null;$("sheet").classList.remove("on");$("veil").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");render();fitSheet()}
+function closeDay(){flushQuick();if($("sheet").contains(document.activeElement))document.activeElement.blur();openKey=null;$("sheet").classList.remove("on");document.body.classList.remove("sheeton");$("veil").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");render();fitSheet()}
 const quickCat=()=>filter!=="all"?filter:addCatSel;
 function renderItems(){const all=root.days[openKey]||[];const list=all.map((it,i)=>({it,i})).filter(x=>show(x.it));
   const qc=quickCat();$("qCat").innerHTML=catOptions(qc);$("qCat").style.display=filter==="all"?"":"none";
@@ -1178,7 +1179,7 @@ function renderQuick(focusIdx,caret){if(!openKey)return;const focused=QED.contai
   for(const l of QED.children)if(l.dataset.i!=null)qMap.set(l,+l.dataset.i);qedEnsureTail();
   if(focusIdx!=null){const el=focusIdx==="new"?QED.lastElementChild:[...QED.children].find(l=>qIdx(l)===+focusIdx)||QED.lastElementChild;qedCaret(el,caret)}}
 function qedCaret(el,pos){if(!el)return;try{QED.focus({preventScroll:true})}catch(e){}const r=document.createRange(),s=getSelection();
-  if(pos==null){r.selectNodeContents(el);r.collapse(false)}else{const tn=el.firstChild&&el.firstChild.nodeType===3?el.firstChild:null;if(tn){r.setStart(tn,Math.min(pos,tn.length));r.collapse(true)}else{r.selectNodeContents(el);r.collapse(true)}}
+  if(pos==null){if(!el.textContent){r.setStart(el,0)}else{r.selectNodeContents(el)}r.collapse(el.textContent?false:true)}else{const tn=el.firstChild&&el.firstChild.nodeType===3?el.firstChild:null;if(tn){r.setStart(tn,Math.min(pos,tn.length));r.collapse(true)}else{r.selectNodeContents(el);r.collapse(true)}}
   s.removeAllRanges();s.addRange(r)}
 function qedCurLine(){const s=getSelection();if(!s.rangeCount)return null;let n=s.getRangeAt(0).startContainer;while(n&&n.parentNode!==QED&&n!==QED)n=n.parentNode;return n&&n!==QED?n:null}
 const qedFocused=()=>QED.contains(document.activeElement)||document.activeElement===QED;
@@ -1205,7 +1206,8 @@ QED.addEventListener("focus",()=>document.body.classList.add("qfocus"));QED.addE
 function fitSheet(){const sh=$("sheet"),vv=window.visualViewport;if(!vv||!matchMedia("(max-width:700px)").matches||!sh.classList.contains("on")){sh.style.height="";sh.style.top="";return}
   sh.style.height=vv.height+"px";sh.style.top=vv.offsetTop+"px"}
 if(window.visualViewport){visualViewport.addEventListener("resize",fitSheet);visualViewport.addEventListener("scroll",fitSheet)}
-QED.addEventListener("focus",()=>setTimeout(fitSheet,350));QED.addEventListener("blur",()=>setTimeout(fitSheet,350));
+QED.addEventListener("focus",()=>setTimeout(fitSheet,350));
+QED.addEventListener("click",()=>setTimeout(()=>{const s=getSelection();if(s.isCollapsed&&s.anchorNode===QED)qedEnsureCaretLine()},0));QED.addEventListener("blur",()=>setTimeout(fitSheet,350));
 /* 往下（往上）反白到邊緣時，自動捲動 */
 let qedScrollT=0;
 document.addEventListener("selectionchange",()=>{const s=getSelection();if(!s.rangeCount||s.isCollapsed||!QED.contains(s.focusNode))return;const now=Date.now();if(now-qedScrollT<120)return;
@@ -1213,11 +1215,18 @@ document.addEventListener("selectionchange",()=>{const s=getSelection();if(!s.ra
   const vv=window.visualViewport,vh=vv?vv.height+vv.offsetTop:innerHeight,top=vv?vv.offsetTop:0,sh=$("sheet");
   if(rect.bottom>vh-70){sh.scrollBy(0,Math.max(36,rect.bottom-(vh-70)));qedScrollT=now}
   else if(rect.top<top+70&&sh.scrollTop>0){sh.scrollBy(0,-Math.max(36,top+70-rect.top));qedScrollT=now}});
+/* 確保游標一定在某一行（div）裡面，避免打出來的字跑到格式外面 */
+function qedEnsureCaretLine(){const s=getSelection();if(!s.rangeCount||!QED.contains(s.anchorNode)&&s.anchorNode!==QED)return;const n=s.anchorNode;
+  if(n===QED){qedEnsureTail();const last=QED.lastElementChild;if(last){if(!last.classList.contains("ql"))last.classList.add("ql","c-"+newColor);qedCaret(last)}return}
+  if(n.nodeType===3&&n.parentNode===QED){const off=s.anchorOffset,d=document.createElement("div");d.className="ql c-"+newColor;n.replaceWith(d);d.appendChild(n);const r=document.createRange();r.setStart(n,Math.min(off,n.length));r.collapse(true);s.removeAllRanges();s.addRange(r);return}
+  let e=n.nodeType===1?n:n.parentNode;while(e&&e.parentNode!==QED)e=e.parentNode;if(e&&e.nodeType===1&&!e.classList.contains("ql"))e.classList.add("ql","c-"+newColor)}
+QED.addEventListener("beforeinput",e=>{if(!qedComp&&/^insert(Text|CompositionText|FromPaste|ReplacementText)$/.test(e.inputType))qedEnsureCaretLine()});
 QED.addEventListener("compositionstart",()=>{qedComp=true;clearTimeout(qedTimer)});
+document.addEventListener("selectionchange",()=>{if(qedComp)return;const s=getSelection();if(s.rangeCount&&s.isCollapsed&&(s.anchorNode===QED||(s.anchorNode&&s.anchorNode.parentNode===QED&&s.anchorNode.nodeType===3)))qedEnsureCaretLine()});
 QED.addEventListener("compositionend",()=>{qedComp=false;clearTimeout(qedTimer);qedTimer=setTimeout(qedSync,900)});
 QED.addEventListener("input",e=>{
   if(e.isComposing||e.inputType==="insertCompositionText"){qedComp=true;clearTimeout(qedTimer);return}
-  if(e.inputType==="insertParagraph"){/* Enter 產生的新行：不要沿用上一行的完成、提醒狀態 */const l=qedCurLine();if(l&&l.nodeType===1){delete l.dataset.rl;l.classList.remove("done","rem","nl")}}
+  if(e.inputType==="insertParagraph"){/* Enter 產生的新行：不要沿用上一行的完成、提醒狀態 */const l=qedCurLine();if(l&&l.nodeType===1){delete l.dataset.rl;l.classList.remove("done","rem","nl");if(!l.classList.contains("ql"))l.classList.add("ql","c-"+newColor)}}
   const l=qedCurLine();if(l)lastRow=qIdx(l)!=null?String(qIdx(l)):"new";clearTimeout(qedTimer);if(!qedComp)qedTimer=setTimeout(qedSync,900)});
 QED.addEventListener("focusout",()=>{setTimeout(()=>{if(!qedFocused()){qedComp=false;qedSync()}},0)});
 document.addEventListener("selectionchange",()=>{if(!qedFocused())return;const l=qedCurLine();if(l)lastRow=qIdx(l)!=null?String(qIdx(l)):"new"});
