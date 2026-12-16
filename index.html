@@ -669,7 +669,7 @@ $('pkCancel').onclick=pickEnd;
 $('pkAll').onclick=function(){picked=picked.length===list.length?[]:list.map(function(_,i){return i});pkUpd()};
 /* 搬照片到別本相簿（一張或多張） */
 function moveSheet(ps,after){var from=A&&!A.fav&&!A.person?A.id:'';
-  var opts='<option value="">— 請選一本相簿 —</option>'+D.albums.filter(function(a){return a.id!==from}).map(function(a){return'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>'}).join('');
+  var opts='<option value="">— 請選一本相簿 —</option>'+(function(){var last={};D.photos.forEach(function(p){var t=p.taken||'';if(t&&(!last[p.album]||t>last[p.album]))last[p.album]=t});var k=function(a){return last[a.id]||(a.at?day(a.at):'')};return D.albums.slice().sort(function(a,b){return(b.birth?1:0)-(a.birth?1:0)||k(b).localeCompare(k(a))||(b.at||0)-(a.at||0)})})().filter(function(a){return a.id!==from}).map(function(a){return'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>'}).join('');
   sheet('<h2>📦 搬移 '+ps.length+' 個照片/影片</h2><label for="sAl">放在哪本相簿</label><select id="sAl">'+opts+'</select><div class="row2"><button class="btn" id="sNo">取消</button><button class="btn main" id="sYes">搬過去</button></div>');
   $('sNo').onclick=closeSheet;
   $('sYes').onclick=function(){var al=$('sAl').value;if(!al){$('sAl').focus();return}var to=D.albums.filter(function(a){return a.id===al})[0];$('sYes').disabled=true;$('sYes').textContent='搬移中…';
