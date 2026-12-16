@@ -352,7 +352,7 @@ button{cursor:pointer}
     <div class="pickbar" id="pickBar" hidden><span id="pickN">點選要複製的事項</span><button type="button" id="pickAll">全選</button><button type="button" class="pri" id="pickCopy">複製</button><button type="button" id="pickCancel">取消</button></div>
     <ul class="qlist" id="qList" hidden></ul>
     <div class="qed" id="qEd" contenteditable="true" role="textbox" aria-multiline="true" aria-label="這天的事項，一行一筆；可以一次反白好幾行複製" spellcheck="false" autocapitalize="off"></div></div>
-  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 46</div>
+  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 47</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
@@ -708,7 +708,7 @@ function openDay(k){openKey=k;selKey=k;setTimeout(syncDayBg,0);const d=fromKey(k
   if(QED.contains(document.activeElement)||document.activeElement===QED){qedSync();document.activeElement.blur()}lastRow=null;
   renderItems();renderQuick();$("sheet").classList.add("on");$("veil").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
   if(isDesk())setTimeout(()=>qedCaret(QED.lastElementChild),30)}
-function closeDay(){flushQuick();if($("sheet").contains(document.activeElement))document.activeElement.blur();openKey=null;$("sheet").classList.remove("on");$("veil").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");render()}
+function closeDay(){flushQuick();if($("sheet").contains(document.activeElement))document.activeElement.blur();openKey=null;$("sheet").classList.remove("on");$("veil").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");render();fitSheet()}
 const quickCat=()=>filter!=="all"?filter:addCatSel;
 function renderItems(){const all=root.days[openKey]||[];const list=all.map((it,i)=>({it,i})).filter(x=>show(x.it));
   const qc=quickCat();$("qCat").innerHTML=catOptions(qc);$("qCat").style.display=filter==="all"?"":"none";
@@ -1201,6 +1201,11 @@ function qedSync(){clearTimeout(qedTimer);if(!openKey||qedComp)return;const k=op
 function flushQuick(){qedComp=false;qedSync()}
 QED.addEventListener("beforeinput",e=>{if(e.inputType==="insertLineBreak"){e.preventDefault();document.execCommand("insertParagraph")}});
 QED.addEventListener("focus",()=>document.body.classList.add("qfocus"));QED.addEventListener("blur",()=>document.body.classList.remove("qfocus"));
+/* 手機：鍵盤打開時，把編輯視窗縮到鍵盤上方，捲動和反白時的自動捲動才會正常 */
+function fitSheet(){const sh=$("sheet"),vv=window.visualViewport;if(!vv||!matchMedia("(max-width:700px)").matches||!sh.classList.contains("on")){sh.style.height="";sh.style.top="";return}
+  sh.style.height=vv.height+"px";sh.style.top=vv.offsetTop+"px"}
+if(window.visualViewport){visualViewport.addEventListener("resize",fitSheet);visualViewport.addEventListener("scroll",fitSheet)}
+QED.addEventListener("focus",()=>setTimeout(fitSheet,350));QED.addEventListener("blur",()=>setTimeout(fitSheet,350));
 /* 往下（往上）反白到邊緣時，自動捲動 */
 let qedScrollT=0;
 document.addEventListener("selectionchange",()=>{const s=getSelection();if(!s.rangeCount||s.isCollapsed||!QED.contains(s.focusNode))return;const now=Date.now();if(now-qedScrollT<120)return;
