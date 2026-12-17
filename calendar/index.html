@@ -111,6 +111,7 @@ button{cursor:pointer}
 .dn{display:flex;gap:6px;align-items:baseline;font-size:14px;color:var(--gold);flex-wrap:wrap}
 .dn b{font-weight:700}.dn span{font-size:13px}
 .dn .term{color:var(--term)}.dn .fest{color:var(--fest)}
+.dn .wx{font-size:12px;color:var(--mute);white-space:nowrap;margin-inline-start:auto;font-weight:500}
 .dn .hol{font-size:11px;font-weight:700;color:#fff;background:#e5484d;border-radius:5px;padding:0 4px;line-height:1.5}
 .day.off .dnum{color:#e5484d}
 .dn .nb{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-inline-start:auto}
@@ -352,7 +353,7 @@ button{cursor:pointer}
     <div class="pickbar" id="pickBar" hidden><span id="pickN">點選要複製的事項</span><button type="button" id="pickAll">全選</button><button type="button" class="pri" id="pickCopy">複製</button><button type="button" id="pickCancel">取消</button></div>
     <ul class="qlist" id="qList" hidden></ul>
     <div class="qed" id="qEd" contenteditable="true" role="textbox" aria-multiline="true" aria-label="這天的事項，一行一筆；可以一次反白好幾行複製" spellcheck="false" autocapitalize="off"></div></div>
-  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 48</div>
+  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 49</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
@@ -448,9 +449,10 @@ body.notes .fab{display:none}
   .dn .dnum{font-size:18px;line-height:28px;width:28px;height:28px;text-align:center;border-radius:50%;color:var(--ink)}
   .day.today .dnum{background:#3d8fe6;color:#fff}
   .dn span{display:block!important;font-size:10.5px;line-height:1.2;color:var(--mute)}
-  .dn span:nth-of-type(n+2):not(.nb){display:none!important}
+  .dn span:nth-of-type(n+2):not(.nb):not(.wx){display:none!important}
   .dn .term{color:var(--term)}.dn .fest{color:var(--fest)}
   .dn .nb{margin:1px 0 0;padding:0 3px;font-size:10px}
+  .dn span.wx{display:block!important;margin:0;font-size:9.5px;line-height:1.25;color:var(--mute);letter-spacing:-.3px}
   .day ol{font-size:12.5px;line-height:1.35}
   .day li.chip-i{white-space:nowrap;overflow:hidden;text-overflow:clip;padding:1px 3px;border-radius:3px}
   .day li.chip-i.cl{padding-left:5px}
@@ -684,6 +686,7 @@ function render(){
       let sub=fs?`<span class="fest">${esc(fs)}</span>`:tm?`<span class="term">${esc(tm)}</span>`:l?`<span>${esc(l.dy===1?l.mName:l.dName)}</span>`:"";
       if(fs&&tm)sub+=`<span class="term">${esc(tm)}</span>`;
       if(i===0&&!fs&&!tm)sub=`<span class="wkm">${isoWeek(d)}周</span>`+sub;
+      {const w=WX[k];if(w)sub+=`<span class="wx" title="${esc(w.n)} 最高 ${w.max}° 最低 ${w.min}°">${w.i} ${w.max}°/${w.min}°</span>`}
       const ho=holOf(k);if(ho)sub+=`<span class="hol" title="放假：${esc(ho)}">${ho==="補假"?"補假":"休"}</span>`;
 
       const list=(root.days[k]||[]).map((it,ri)=>({it,ri})).filter(o=>show(o.it));
@@ -1078,6 +1081,20 @@ $("back").addEventListener("click",()=>closeDay());
  $("qList").addEventListener("click",e=>{if(suppress&&e.target.closest("input[type=checkbox]")){e.preventDefault();e.stopPropagation()}},true);}
 
 let renderPending=false,clickTimer=null;
+/* 天氣：所在地今天起 7 天（Open-Meteo，免費、不需帳號）。拒絕定位時用新北板橋 */
+let WX={};
+const WXI=c=>c===0?["☀️","晴"]:c===1?["🌤️","大致晴"]:c===2?["⛅","多雲時晴"]:c===3?["☁️","陰"]:c<=48?["🌫️","霧"]:c<=57?["🌦️","毛毛雨"]:c<=67?["🌧️","雨"]:c<=77?["🌨️","雪"]:c<=82?["🌦️","陣雨"]:c<=86?["🌨️","陣雪"]:["⛈️","雷雨"];
+function wxApply(d){WX={};if(!d||!d.time)return;d.time.forEach((t,n)=>{const [i,nm]=WXI(d.weather_code[n]);WX[t]={i,n:nm,max:Math.round(d.temperature_2m_max[n]),min:Math.round(d.temperature_2m_min[n])}});if(mode==="cal")render()}
+async function wxFetch(lat,lon){try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7`);if(!r.ok)return;const j=await r.json();
+  try{localStorage.setItem("annieWx",JSON.stringify({t:Date.now(),d:j.daily}))}catch(e){}wxApply(j.daily)}catch(e){}}
+function wxLoad(force){let c=null;try{c=JSON.parse(localStorage.getItem("annieWx")||"null")}catch(e){}
+  if(c&&c.d){const today=key(new Date());c.d={time:c.d.time,weather_code:c.d.weather_code,temperature_2m_max:c.d.temperature_2m_max,temperature_2m_min:c.d.temperature_2m_min};
+    const keep=c.d.time.map((t,n)=>t>=today?n:-1).filter(n=>n>=0);wxApply({time:keep.map(n=>c.d.time[n]),weather_code:keep.map(n=>c.d.weather_code[n]),temperature_2m_max:keep.map(n=>c.d.temperature_2m_max[n]),temperature_2m_min:keep.map(n=>c.d.temperature_2m_min[n])});
+    if(!force&&Date.now()-c.t<3*3600e3)return}
+  const fb=()=>wxFetch(25.0129,121.4625);
+  if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>wxFetch(p.coords.latitude,p.coords.longitude),fb,{maximumAge:3*3600e3,timeout:10000,enableHighAccuracy:false});else fb()}
+setTimeout(()=>wxLoad(),1500);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")wxLoad()});
 const isDesk=()=>matchMedia("(min-width:701px) and (pointer:fine)").matches;
 /* 電腦版：格子固定高度，放不下時顯示「還有 N 筆」 */
 function fitCells(){const top=document.querySelector(".top");if(top)document.documentElement.style.setProperty("--toph",top.offsetHeight+"px");
