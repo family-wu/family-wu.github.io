@@ -111,7 +111,7 @@ button{cursor:pointer}
 .dn{display:flex;gap:6px;align-items:baseline;font-size:14px;color:var(--gold);flex-wrap:wrap}
 .dn b{font-weight:700}.dn span{font-size:13px}
 .dn .term{color:var(--term)}.dn .fest{color:var(--fest)}
-.dn .wx{font-size:12px;color:var(--mute);white-space:nowrap;margin-inline-start:auto;font-weight:500}
+.dn .wx{font-size:15px;color:var(--mute);white-space:nowrap;margin-inline-start:auto;font-weight:600}
 .dn .hol{font-size:11px;font-weight:700;color:#fff;background:#e5484d;border-radius:5px;padding:0 4px;line-height:1.5}
 .day.off .dnum{color:#e5484d}
 .dn .nb{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-inline-start:auto}
@@ -353,7 +353,7 @@ button{cursor:pointer}
     <div class="pickbar" id="pickBar" hidden><span id="pickN">點選要複製的事項</span><button type="button" id="pickAll">全選</button><button type="button" class="pri" id="pickCopy">複製</button><button type="button" id="pickCancel">取消</button></div>
     <ul class="qlist" id="qList" hidden></ul>
     <div class="qed" id="qEd" contenteditable="true" role="textbox" aria-multiline="true" aria-label="這天的事項，一行一筆；可以一次反白好幾行複製" spellcheck="false" autocapitalize="off"></div></div>
-  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 49</div>
+  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 50</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
@@ -452,7 +452,7 @@ body.notes .fab{display:none}
   .dn span:nth-of-type(n+2):not(.nb):not(.wx){display:none!important}
   .dn .term{color:var(--term)}.dn .fest{color:var(--fest)}
   .dn .nb{margin:1px 0 0;padding:0 3px;font-size:10px}
-  .dn span.wx{display:block!important;margin:0;font-size:9.5px;line-height:1.25;color:var(--mute);letter-spacing:-.3px}
+  .dn span.wx{display:block!important;margin:0;font-size:12px;font-weight:600;line-height:1.3;color:var(--mute);letter-spacing:-.4px}
   .day ol{font-size:12.5px;line-height:1.35}
   .day li.chip-i{white-space:nowrap;overflow:hidden;text-overflow:clip;padding:1px 3px;border-radius:3px}
   .day li.chip-i.cl{padding-left:5px}
@@ -686,7 +686,7 @@ function render(){
       let sub=fs?`<span class="fest">${esc(fs)}</span>`:tm?`<span class="term">${esc(tm)}</span>`:l?`<span>${esc(l.dy===1?l.mName:l.dName)}</span>`:"";
       if(fs&&tm)sub+=`<span class="term">${esc(tm)}</span>`;
       if(i===0&&!fs&&!tm)sub=`<span class="wkm">${isoWeek(d)}周</span>`+sub;
-      {const w=WX[k];if(w)sub+=`<span class="wx" title="${esc(w.n)} 最高 ${w.max}° 最低 ${w.min}°">${w.i} ${w.max}°/${w.min}°</span>`}
+      {const w=WX[k];if(w)sub+=`<span class="wx" title="${esc(w.n)} 最高 ${w.max}° 最低 ${w.min}°">${w.max}°/${w.min}°</span>`}
       const ho=holOf(k);if(ho)sub+=`<span class="hol" title="放假：${esc(ho)}">${ho==="補假"?"補假":"休"}</span>`;
 
       const list=(root.days[k]||[]).map((it,ri)=>({it,ri})).filter(o=>show(o.it));
