@@ -285,7 +285,7 @@ button{cursor:pointer}
 .qed .ql.rem[data-rl]:not([data-rl=""])::after{content:"🔔 " attr(data-rl)}
 .qed .ql.done::after{display:none}
 .qed .ql[class*="bg-"]{background:var(--bgc);border-radius:8px;margin:2px 0}
-.qed .ql:not([data-i]):only-child::before,.qed .ql.nl:empty::before,.qed .ql.nl:has(>br:only-child)::before{content:"新增事項…";position:absolute;left:36px;color:var(--mute);pointer-events:none}
+.qed .ql:only-child:empty::before,.qed .ql:only-child:has(>br:only-child)::before,.qed .ql.nl:empty::before,.qed .ql.nl:has(>br:only-child)::before{content:"新增事項…";position:absolute;left:36px;color:var(--mute);pointer-events:none}
 .ver{font-size:11px;color:var(--mute);text-align:right;padding:4px 6px;opacity:.6}
 .qlist{list-style:none;margin:0;padding:6px 8px;border:1px solid var(--gold);border-radius:12px;background:var(--bg);min-height:140px}
 .qr{display:flex;align-items:center;gap:8px;border-bottom:1px dashed color-mix(in srgb,var(--line) 70%,transparent)}
@@ -353,7 +353,7 @@ button{cursor:pointer}
     <div class="pickbar" id="pickBar" hidden><span id="pickN">點選要複製的事項</span><button type="button" id="pickAll">全選</button><button type="button" class="pri" id="pickCopy">複製</button><button type="button" id="pickCancel">取消</button></div>
     <ul class="qlist" id="qList" hidden></ul>
     <div class="qed" id="qEd" contenteditable="true" role="textbox" aria-multiline="true" aria-label="這天的事項，一行一筆；可以一次反白好幾行複製" spellcheck="false" autocapitalize="off"></div></div>
-  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 50</div>
+  <details class="more"><summary>換分類、調整順序</summary><ol class="items" id="items"></ol></details><div class="ver">版本 51</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
