@@ -362,7 +362,7 @@ button{cursor:pointer}
     <div class="pickbar" id="pickBar" hidden><span id="pickN">點選要複製的事項</span><button type="button" id="pickAll">全選</button><button type="button" class="pri" id="pickCopy">複製</button><button type="button" id="pickCancel">取消</button></div>
     <ul class="qlist" id="qList" hidden></ul>
     <div class="qed" id="qEd" contenteditable="true" role="textbox" aria-multiline="true" aria-label="這天的事項，一行一筆；可以一次反白好幾行複製" spellcheck="false" autocapitalize="off"></div></div>
-  <details class="more"><summary>換分類、調整順序</summary><p class="dhint">鍵盤收起時，在上面按住任一行就能拖曳；這裡按住任一行（或 ☰）拖曳也行</p><ol class="items" id="items"></ol></details><div class="ver">版本 60</div>
+  <details class="more"><summary>換分類、調整順序</summary><p class="dhint">鍵盤收起時，在上面按住任一行就能拖曳；這裡按住任一行（或 ☰）拖曳也行</p><ol class="items" id="items"></ol></details><div class="ver">版本 61</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
@@ -1232,7 +1232,7 @@ const qIdx=n=>{const v=qMap.get(n);return v==null?null:v};
 function qedNodes(){const out=[];for(const n of QED.childNodes){if(n.nodeType===3){if(n.textContent.trim())out.push(n)}else if(n.nodeType===1&&n.tagName!=="BR")out.push(n)}return out}
 const qText=n=>(n.nodeType===3?n.textContent:n.innerText).replace(/[\r\n]+/g," ").trim();
 /* 整理結構：只在沒在打字時做（離開編輯區、重新顯示時） */
-function qedNormalize(){for(const n of [...QED.childNodes]){if(n.nodeType===3){if(n.textContent.trim()){const d=document.createElement("div");d.className="ql c-"+newColor;n.replaceWith(d);d.appendChild(n);const i=qIdx(n);if(i!=null)qMap.set(d,i)}else n.remove();continue}
+function qedNormalize(){qedFlatten();for(const n of [...QED.childNodes]){if(n.nodeType===3){if(n.textContent.trim()){const d=document.createElement("div");d.className="ql c-"+newColor;n.replaceWith(d);d.appendChild(n);const i=qIdx(n);if(i!=null)qMap.set(d,i)}else n.remove();continue}
     if(n.nodeType===1){if(n.tagName==="BR"){n.remove();continue}n.classList.add("ql");
       const parts=n.innerText.replace(/\r/g,"").split("\n").filter(x=>x.trim());if(parts.length>1){const cls=n.className.replace(/\s?\b(done|rem|nl)\b/g,"");n.textContent=parts[0];let last=n;for(const t of parts.slice(1)){const d=document.createElement("div");d.className=cls;d.textContent=t;last.after(d);last=d}}}}}
 function qedLineHTML(it,i){const cc=/^[rgbop]$/.test(it.c||"")?it.c:"w",bg=it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:"";
@@ -1250,7 +1250,15 @@ function qedCaret(el,pos){if(!el)return;try{QED.focus({preventScroll:true})}catc
   s.removeAllRanges();s.addRange(r)}
 function qedCurLine(){const s=getSelection();if(!s.rangeCount)return null;let n=s.getRangeAt(0).startContainer;while(n&&n.parentNode!==QED&&n!==QED)n=n.parentNode;return n&&n!==QED?n:null}
 const qedFocused=()=>QED.contains(document.activeElement)||document.activeElement===QED;
-function qedSync(){clearTimeout(qedTimer);if(!openKey||qedComp)return;const k=openKey,c=quickCat(),all=root.days[k]||[];
+/* 有時 iPhone 按 Enter 會把新行塞進上一行裡面（行中有行），這裡把它拉出來變成獨立的一行 */
+function qedFlatten(){if(qedComp)return false;let moved=false;const s=getSelection(),r=s.rangeCount?s.getRangeAt(0):null,sc=r&&r.startContainer,so=r&&r.startOffset;
+  for(const l of [...QED.children]){const kids=[...l.children].filter(c=>/^(DIV|P)$/.test(c.tagName));if(!kids.length)continue;
+    let after=l;for(const c of kids){const d=document.createElement("div");d.className="ql c-"+((l.className.match(/\bc-([wrgbop])\b/)||[])[1]||newColor);
+      while(c.firstChild)d.appendChild(c.firstChild);if(!d.firstChild)d.appendChild(document.createElement("br"));c.remove();after.after(d);after=d;moved=true;
+      if(sc&&(sc===c||d.contains(sc)))try{const nr=document.createRange();nr.setStart(sc===c?d:sc,sc===c?0:so);nr.collapse(true);s.removeAllRanges();s.addRange(nr)}catch(e){}}
+    if(!l.textContent&&!l.querySelector("br"))l.appendChild(document.createElement("br"))}
+  return moved}
+function qedSync(){clearTimeout(qedTimer);if(!openKey||qedComp)return;qedFlatten();const k=openKey,c=quickCat(),all=root.days[k]||[];
   const focused=qedFocused();if(!focused)qedNormalize();
   const cur=focused?qedCurLine():null,ls=qedNodes(),E=[],els=[],used=new Set();
   for(const l of ls){const t0=qText(l);if(!t0)continue;let i=qIdx(l);if(i!=null&&(used.has(i)||!all[i]||catId(all[i].cat)!==c))i=null;if(i!=null)used.add(i);
@@ -1299,6 +1307,7 @@ document.addEventListener("selectionchange",()=>{if(qedComp)return;const s=getSe
 QED.addEventListener("compositionend",()=>{qedComp=false;clearTimeout(qedTimer);qedTimer=setTimeout(qedSync,900)});
 QED.addEventListener("input",e=>{
   if(e.isComposing||e.inputType==="insertCompositionText"){qedComp=true;clearTimeout(qedTimer);return}
+  qedFlatten();
   if(e.inputType==="insertParagraph"){/* Enter 產生的新行：不要沿用上一行的完成、提醒狀態 */const l=qedCurLine();if(l&&l.nodeType===1){delete l.dataset.rl;l.classList.remove("done","rem","nl");if(!l.classList.contains("ql"))l.classList.add("ql","c-"+newColor)}}
   const l=qedCurLine();if(l)lastRow=qIdx(l)!=null?String(qIdx(l)):"new";clearTimeout(qedTimer);if(!qedComp)qedTimer=setTimeout(qedSync,900)});
 QED.addEventListener("focusout",()=>{setTimeout(()=>{if(!qedFocused()){qedComp=false;qedSync()}},0)});
