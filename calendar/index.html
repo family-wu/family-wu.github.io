@@ -281,6 +281,7 @@ button{cursor:pointer}
 .qed .ql{position:relative;padding:10px 40px 10px 36px;border-bottom:1px dashed color-mix(in srgb,var(--line) 70%,transparent);min-height:24px;overflow-wrap:anywhere}
 .qed .ql:last-child{border-bottom:0}
 .qed .ql.qdrag{background:var(--panel);box-shadow:0 6px 20px rgb(0 0 0 / .18);border-radius:12px;z-index:2;transform:scale(1.02);opacity:1}
+.qed.qview{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .qed.qdragging{-webkit-user-select:none;user-select:none;caret-color:transparent}
 .qed .ql[data-i]::before{-webkit-touch-callout:none}
 .qed .ql[data-i]::before{content:"";position:absolute;left:4px;top:50%;width:20px;height:20px;margin-top:-12px;border:2px solid #b5b5b5;border-radius:50%;cursor:pointer;-webkit-user-select:none;user-select:none}
@@ -361,7 +362,7 @@ button{cursor:pointer}
     <div class="pickbar" id="pickBar" hidden><span id="pickN">點選要複製的事項</span><button type="button" id="pickAll">全選</button><button type="button" class="pri" id="pickCopy">複製</button><button type="button" id="pickCancel">取消</button></div>
     <ul class="qlist" id="qList" hidden></ul>
     <div class="qed" id="qEd" contenteditable="true" role="textbox" aria-multiline="true" aria-label="這天的事項，一行一筆；可以一次反白好幾行複製" spellcheck="false" autocapitalize="off"></div></div>
-  <details class="more"><summary>換分類、調整順序</summary><p class="dhint">也可以在上面按住每行左邊的圓圈拖曳；這裡按住任一行（或 ☰）拖曳也行</p><ol class="items" id="items"></ol></details><div class="ver">版本 53</div>
+  <details class="more"><summary>換分類、調整順序</summary><p class="dhint">鍵盤收起時，在上面按住任一行就能拖曳；這裡按住任一行（或 ☰）拖曳也行</p><ol class="items" id="items"></ol></details><div class="ver">版本 54</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
@@ -1295,19 +1296,30 @@ function qdgMove(pt){if(!qdg)return;if(!qdg.on){if(Math.abs(pt.clientX-qdg.x)>10
   if(p&&pt.clientY<p.getBoundingClientRect().top+p.offsetHeight/2)QED.insertBefore(l,p);
   else if(n&&pt.clientY>n.getBoundingClientRect().top+n.offsetHeight/2)QED.insertBefore(n,l)}
 function qdgEnd(cancel){if(!qdg)return;clearTimeout(qdg.timer);const d=qdg;qdg=null;
-  if(!d.on){if(!cancel)qedAct(d.h);return}
+  if(!d.on){if(!cancel){if(d.h.act==="line")qedEdit(d.x,d.y);else qedAct(d.h)}return}
   d.h.l.classList.remove("qdrag");QED.classList.remove("qdragging");const k=openKey;if(!k||!root.days[k]){renderItems();return}
   const list=root.days[k].slice(),order=[...QED.children].map(qIdx).filter(i=>i!=null&&list[i]);
   const slots=order.slice().sort((a,b)=>a-b),items=order.map(i=>list[i]);
   if(!cancel&&!order.every((v,j)=>v===slots[j])){slots.forEach((pos,j)=>{list[pos]=items[j]});root.days[k]=list;persist("d:"+k);render()}
   if(document.activeElement===QED)QED.blur();renderItems()}
-QED.addEventListener("touchstart",e=>{const t=e.touches[0],h=qedHit(e,t);qedTouch={x:t.clientX,y:t.clientY,h};
-  if(h&&h.act==="done"&&e.touches.length===1){e.preventDefault();qedTouch=null;qdgStart(t,h)}},{passive:false});
-QED.addEventListener("touchmove",e=>{if(!qdg)return;if(qdg.on)e.preventDefault();qdgMove(e.touches[0])},{passive:false});
-QED.addEventListener("touchend",e=>{if(qdg){e.preventDefault();qdgEnd(false);return}
+/* 手機：鍵盤收起時是「看」模式 → 按住任一行可拖曳；點一下才進入打字（打字時長按照樣反白） */
+const QTOUCH="ontouchstart" in window||navigator.maxTouchPoints>0;let qvt=null;
+function qedView(on){if(!QTOUCH)return;QED.contentEditable=on?"false":"true";QED.classList.toggle("qview",on)}
+function qedEdit(x,y){let r=null;try{r=document.caretRangeFromPoint&&document.caretRangeFromPoint(x,y)}catch(err){}qedView(false);QED.focus({preventScroll:true});
+  const sel=getSelection();if(r&&QED.contains(r.startContainer)&&r.startContainer!==QED){sel.removeAllRanges();sel.addRange(r)}else{const l=QED.lastElementChild;if(l)qedCaret(l)}qedEnsureCaretLine()}
+qedView(true);
+QED.addEventListener("focusout",()=>setTimeout(()=>{if(!qedFocused()&&!qdg)qedView(true)},0));
+QED.addEventListener("touchstart",e=>{if(e.touches.length!==1){qdgEnd(true);qvt=null;return}const t=e.touches[0],h=qedHit(e,t);qedTouch={x:t.clientX,y:t.clientY,h};
+  if(QED.contentEditable!=="false"){if(h&&h.act==="done"){e.preventDefault();qedTouch=null;qdgStart(t,h)}return}
+  qedTouch=null;const l=e.target.closest&&e.target.closest(".ql");qvt={x:t.clientX,y:t.clientY,moved:false};
+  if(l&&l.parentNode===QED&&l.dataset.i!=null)qdgStart(t,h||{l,act:"line"})},{passive:false});
+QED.addEventListener("touchmove",e=>{const t=e.touches[0];if(qvt&&(Math.abs(t.clientX-qvt.x)>10||Math.abs(t.clientY-qvt.y)>10))qvt.moved=true;
+  if(!qdg)return;if(qdg.on)e.preventDefault();qdgMove(t)},{passive:false});
+QED.addEventListener("touchend",e=>{const v=qvt;qvt=null;if(qdg){e.preventDefault();qdgEnd(false);return}
+  if(v){if(!v.moved){e.preventDefault();qedEdit(v.x,v.y)}return}
   const s=qedTouch;qedTouch=null;if(!s||!s.h)return;const t=e.changedTouches[0];if(Math.abs(t.clientX-s.x)>10||Math.abs(t.clientY-s.y)>10)return;e.preventDefault();qedAct(s.h)});
 QED.addEventListener("touchcancel",()=>{qedTouch=null;qdgEnd(true)});
-QED.addEventListener("mousedown",e=>{const h=qedHit(e,e);if(!h)return;e.preventDefault();if(h.act==="done")qdgStart(e,h);else qedAct(h)});
+QED.addEventListener("mousedown",e=>{if(QED.contentEditable==="false")qedView(false);const h=qedHit(e,e);if(!h)return;e.preventDefault();if(h.act==="done")qdgStart(e,h);else qedAct(h)});
 document.addEventListener("mousemove",e=>{if(qdg)qdgMove(e)});
 document.addEventListener("mouseup",()=>{if(qdg)qdgEnd(false)});
 /* 改顏色後，同步這一行的樣式 */
