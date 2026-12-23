@@ -362,7 +362,7 @@ button{cursor:pointer}
     <div class="pickbar" id="pickBar" hidden><span id="pickN">點選要複製的事項</span><button type="button" id="pickAll">全選</button><button type="button" class="pri" id="pickCopy">複製</button><button type="button" id="pickCancel">取消</button></div>
     <ul class="qlist" id="qList" hidden></ul>
     <div class="qed" id="qEd" contenteditable="true" role="textbox" aria-multiline="true" aria-label="這天的事項，一行一筆；可以一次反白好幾行複製" spellcheck="false" autocapitalize="off"></div></div>
-  <details class="more"><summary>換分類、調整順序</summary><p class="dhint">鍵盤收起時，在上面按住任一行就能拖曳；這裡按住任一行（或 ☰）拖曳也行</p><ol class="items" id="items"></ol></details><div class="ver">版本 61</div>
+  <details class="more"><summary>換分類、調整順序</summary><p class="dhint">鍵盤收起時，在上面按住任一行就能拖曳；這裡按住任一行（或 ☰）拖曳也行</p><ol class="items" id="items"></ol></details><div class="ver">版本 62</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
@@ -831,6 +831,7 @@ const BGS=[["","無"],["y","黃"],["k","粉"],["n","綠"],["s","藍"],["v","紫"
 $("palette2").insertAdjacentHTML("beforeend",BGS.map(([b,n])=>`<button class="sw${b?" bg-"+b:""}" data-bg="${b}" style="${b?"background:var(--bgc)":""}" aria-label="${n}底色" aria-pressed="${b===""}">${b?"":"無"}</button>`).join(""));
 $("palette2").addEventListener("pointerdown",e=>{if(e.target.closest("[data-bg]"))e.preventDefault()});
 $("palette2").addEventListener("click",e=>{const b=e.target.closest("[data-bg]");if(!b)return;const bg=b.dataset.bg,k=openKey;
+  if(qedPaint({bg}))return;
   if(k&&lastRow!=null&&lastRow!=="new"&&root.days[k]&&root.days[k][+lastRow]){const list=root.days[k].slice(),i=+lastRow;list[i]={...list[i],bg};root.days[k]=list;persist("d:"+k);render();
     const li=$("qList").querySelector(`.qr[data-i="${i}"]`);if(li){li.className=li.className.replace(/\s?bg-\w/g,"")+(bg?" bg-"+bg:"")}return}
   newBg=bg;for(const x of $("palette2").querySelectorAll("[data-bg]"))x.setAttribute("aria-pressed",x===b);
@@ -848,6 +849,7 @@ $("palette3").addEventListener("click",e=>{const b=e.target.closest("[data-dbg]"
 function mutate(fn){const k=openKey;const list=(root.days[k]||[]).slice();fn(list);if(list.length)root.days[k]=list;else delete root.days[k];persist("d:"+k);renderItems();render()}
 $("palette").insertAdjacentHTML("beforeend",COLORS.map(([c,n])=>`<button class="dot ${c}" data-c="${c}" aria-label="${n}色" aria-pressed="${c==="w"}"></button>`).join(""));
 $("palette").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;const c=b.dataset.c,k=openKey;
+  if(qedPaint({c}))return;
   if(k&&lastRow!=null&&lastRow!=="new"&&root.days[k]&&root.days[k][+lastRow]){const list=root.days[k].slice(),i=+lastRow;list[i]={...list[i],c};root.days[k]=list;persist("d:"+k);render();
     const el=$("qList").querySelector(`.qr[data-i="${i}"] input[type=text]`);if(el)el.className="c-"+c;renderItemsListOnly();return}
   newColor=c;for(const x of $("palette").querySelectorAll("[data-c]"))x.setAttribute("aria-pressed",x===b);
@@ -1258,6 +1260,16 @@ function qedFlatten(){if(qedComp)return false;let moved=false;const s=getSelecti
       if(sc&&(sc===c||d.contains(sc)))try{const nr=document.createRange();nr.setStart(sc===c?d:sc,sc===c?0:so);nr.collapse(true);s.removeAllRanges();s.addRange(nr)}catch(e){}}
     if(!l.textContent&&!l.querySelector("br"))l.appendChild(document.createElement("br"))}
   return moved}
+/* 顏色／底色按一下就套用到游標所在的那一行（新打的、還沒存的行也一樣） */
+function qedPalShow(c,bg){if(c!=null)for(const x of $("palette").querySelectorAll("[data-c]"))x.setAttribute("aria-pressed",x.dataset.c===c);
+  if(bg!=null)for(const x of $("palette2").querySelectorAll("[data-bg]"))x.setAttribute("aria-pressed",x.dataset.bg===bg)}
+function qedPaint(o){if(!openKey||!qedFocused())return false;let l=qedCurLine();if(!l||l.nodeType!==1)return false;
+  if(o.c!=null){l.className=l.className.replace(/\bc-[wrgbop]\b/g,"").trim()+" c-"+o.c}
+  if(o.bg!=null){l.className=l.className.replace(/\s?\bbg-[yknsve]\b/g,"")+(o.bg?" bg-"+o.bg:"")}
+  if(!qText(l)){if(o.c!=null)newColor=o.c;if(o.bg!=null)newBg=o.bg;qedPalShow(o.c,o.bg);return true}
+  qedComp=false;qedSync();l=qedCurLine();const i=l?qIdx(l):null,k=openKey;
+  if(i!=null&&root.days[k]&&root.days[k][i]){const list=root.days[k].slice(),it={...list[i]};if(o.c!=null)it.c=o.c;if(o.bg!=null)it.bg=o.bg;list[i]=it;root.days[k]=list;persist("d:"+k);render();renderItemsListOnly()}
+  qedPalShow(o.c,o.bg);return true}
 function qedSync(){clearTimeout(qedTimer);if(!openKey||qedComp)return;qedFlatten();const k=openKey,c=quickCat(),all=root.days[k]||[];
   const focused=qedFocused();if(!focused)qedNormalize();
   const cur=focused?qedCurLine():null,ls=qedNodes(),E=[],els=[],used=new Set();
@@ -1311,7 +1323,8 @@ QED.addEventListener("input",e=>{
   if(e.inputType==="insertParagraph"){/* Enter 產生的新行：不要沿用上一行的完成、提醒狀態 */const l=qedCurLine();if(l&&l.nodeType===1){delete l.dataset.rl;l.classList.remove("done","rem","nl");if(!l.classList.contains("ql"))l.classList.add("ql","c-"+newColor)}}
   const l=qedCurLine();if(l)lastRow=qIdx(l)!=null?String(qIdx(l)):"new";clearTimeout(qedTimer);if(!qedComp)qedTimer=setTimeout(qedSync,900)});
 QED.addEventListener("focusout",()=>{setTimeout(()=>{if(!qedFocused()){qedComp=false;qedSync()}},0)});
-document.addEventListener("selectionchange",()=>{if(!qedFocused())return;const l=qedCurLine();if(l)lastRow=qIdx(l)!=null?String(qIdx(l)):"new"});
+document.addEventListener("selectionchange",()=>{if(!qedFocused())return;const l=qedCurLine();if(l){lastRow=qIdx(l)!=null?String(qIdx(l)):"new";
+  if(l.nodeType===1){const c=(l.className.match(/\bc-([wrgbop])\b/)||[])[1],bg=(l.className.match(/\bbg-([yknsve])\b/)||[])[1]||"";if(qText(l))qedPalShow(c||"w",bg);else qedPalShow(newColor,newBg)}}});
 /* 貼上：只貼純文字，多行自動拆成多筆 */
 QED.addEventListener("paste",e=>{e.preventDefault();const raw=((e.clipboardData||window.clipboardData).getData("text")||"").replace(/\r/g,"");if(!raw)return;
   const lines=raw.split("\n").map(x=>x.replace(/^\s*\d+[.、)]\s*/,"").replace(/\s+$/,""));while(lines.length>1&&!lines[lines.length-1].trim())lines.pop();
