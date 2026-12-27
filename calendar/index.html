@@ -363,7 +363,7 @@ button{cursor:pointer}
     <div class="fmday" id="fmDay" hidden></div>
     <ul class="qlist" id="qList" hidden></ul>
     <div class="qed" id="qEd" contenteditable="true" role="textbox" aria-multiline="true" aria-label="這天的事項，一行一筆；可以一次反白好幾行複製" spellcheck="false" autocapitalize="off"></div></div>
-  <details class="more"><summary>換分類、調整順序</summary><p class="dhint">鍵盤收起時，在上面按住任一行就能拖曳；這裡按住任一行（或 ☰）拖曳也行</p><ol class="items" id="items"></ol></details><div class="ver">版本 64</div>
+  <details class="more"><summary>換分類、調整順序</summary><p class="dhint">鍵盤收起時，在上面按住任一行就能拖曳；這裡按住任一行（或 ☰）拖曳也行</p><ol class="items" id="items"></ol></details><div class="ver">版本 65</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
@@ -1149,7 +1149,7 @@ function fmCat(){return root.cats.find(c=>String(c.name||"").trim().toUpperCase(
 function fmColor(){const c=fmCat();return c?c.color:"#6fbf73"}
 function fmShow(){const c=fmCat();return !!(FMD&&c&&(filter==="all"||filter===c.id))}
 function fmOn(k){if(!FMD||!FMD.weeks)return[];const d=fromKey(k),mo=new Date(d);mo.setDate(d.getDate()-((d.getDay()+6)%7));const w=FMD.weeks[key(mo)];if(!w)return[];
-  const out=[];for(const p of FMD.roster||[]){const v=w[p.id]&&w[p.id][d.getDay()];if(v&&String(v).trim())out.push({n:p.name,t:String(v).trim()})}return out}
+  const out=[];for(const p of FMD.roster||[]){const v=w[p.id]&&w[p.id][d.getDay()];const t=v?String(v).trim():"";if(t&&!/休|^(off|-|—|x)$/i.test(t))out.push({n:p.name,t})}return out}
 function fmDayFill(k){const el=$("fmDay"),l=fmShow()?fmOn(k):[];el.hidden=!l.length;if(!l.length)return;el.style.setProperty("--fmc",safeColor(fmColor()));
   el.innerHTML=`<b>FM 排班（從 FM排班表，要改請到 FM排班表）</b>`+l.map(x=>`${esc(x.n)}　${esc(x.t)}`).join("<br>")}
 const fmB64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
