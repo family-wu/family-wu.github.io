@@ -360,9 +360,10 @@ button{cursor:pointer}
     <div class="palette" id="palette2">底色</div>
     <div class="palette" id="palette3">整天</div></div>
     <div class="pickbar" id="pickBar" hidden><span id="pickN">點選要複製的事項</span><button type="button" id="pickAll">全選</button><button type="button" class="pri" id="pickCopy">複製</button><button type="button" id="pickCancel">取消</button></div>
+    <div class="fmday" id="fmDay" hidden></div>
     <ul class="qlist" id="qList" hidden></ul>
     <div class="qed" id="qEd" contenteditable="true" role="textbox" aria-multiline="true" aria-label="這天的事項，一行一筆；可以一次反白好幾行複製" spellcheck="false" autocapitalize="off"></div></div>
-  <details class="more"><summary>換分類、調整順序</summary><p class="dhint">鍵盤收起時，在上面按住任一行就能拖曳；這裡按住任一行（或 ☰）拖曳也行</p><ol class="items" id="items"></ol></details><div class="ver">版本 63</div>
+  <details class="more"><summary>換分類、調整順序</summary><p class="dhint">鍵盤收起時，在上面按住任一行就能拖曳；這裡按住任一行（或 ☰）拖曳也行</p><ol class="items" id="items"></ol></details><div class="ver">版本 64</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
@@ -397,6 +398,9 @@ button{cursor:pointer}
   <p id="lastErr" style="color:var(--r);margin:0 0 14px;font-size:13px"></p>
   <div style="display:flex;flex-direction:column;gap:10px">
     <button class="btn" id="sCats">編輯行事曆分類</button>
+    <div class="fmset"><b>FM 排班表（只看，不能改）</b><p id="fmStat"></p>
+      <div class="fmrow"><input type="password" id="fmPw" placeholder="輸入 FM排班表 的密碼" autocomplete="off" aria-label="FM排班表 密碼"><button class="btn" id="fmGo">連線</button></div>
+      <button class="btn" id="fmOff" hidden>中斷連線（這台不再顯示排班）</button></div>
     <button class="btn" id="sPcloud" style="display:none">連接 pCloud</button>
     <button class="btn" id="sLock">鎖定（下次要重新輸入密碼）</button>
     <button class="btn pri" id="sDone">關閉</button>
@@ -411,6 +415,15 @@ button{cursor:pointer}
 .day li.chip-n{list-style:none;margin-top:3px;padding:1px 5px;border:1.5px dashed color-mix(in srgb,var(--gold) 70%,transparent);border-radius:5px;background:color-mix(in srgb,var(--gold) 10%,transparent);color:var(--ink);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .day li.chip-n:hover{background:color-mix(in srgb,var(--gold) 22%,transparent)}
 .day li.chip-n .np{color:var(--mute);font-size:.85em}
+.day li.chip-f{list-style:none;margin-top:2px;padding:1px 5px;border-radius:4px;background:color-mix(in srgb,var(--cat) 22%,transparent);box-shadow:inset 3px 0 0 var(--cat);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day li.chip-f .ft{color:var(--mute);font-size:.9em}
+@media(max-width:700px){.day li.chip-f{white-space:normal;line-height:1.15;padding:2px 3px 2px 5px}.day li.chip-f .ft{display:block;font-size:9.5px;letter-spacing:-.3px;white-space:nowrap;overflow:hidden}}
+.fmday{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--fmc,#6fbf73) 14%,var(--panel));box-shadow:inset 4px 0 0 var(--fmc,#6fbf73);font-size:15px;line-height:1.6}
+.fmday b{font-size:13px;color:var(--mute);font-weight:600;display:block}
+.fmset{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.fmset p{margin:4px 0 8px;color:var(--mute);font-size:13px}
+.fmrow{display:flex;gap:6px}.fmrow input{flex:1;min-width:0;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.fmset #fmOff{margin-top:8px;width:100%}
 .day li.chip-i.c-w{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .day.sel{background:color-mix(in srgb,#ffe66b 30%,transparent)}
 .day.dbg{background:var(--bgc)!important}.day.dbg.sel{box-shadow:inset 0 0 0 2px color-mix(in srgb,#e0a800 60%,transparent)}
@@ -710,8 +723,9 @@ function render(){
         return`<li draggable="true" data-ri="${ri}" title="${esc(it.t)}" class="chip-i c-${esc(it.c||"w")}${it.bg&&/^[yknsve]$/.test(it.bg)?" bg-"+it.bg:""}${it.d?" done":""}${hit?"":" dim"}${many?" cl":""}" style="--cat:${safeColor(catOf(it.cat).color)}"><span class="no">${j+1}. </span>${it.rem&&!it.d?'<span class="rb" aria-label="秘書查得到">🔔</span>':""}${esc(it.t)}</li>`}).join("");
       const nl=(nByDate[k]||[]).map(n=>{const tot=n.check.length,dn=n.check.filter(c=>c.d).length;
         return`<li class="chip-n" data-note="${esc(n.id)}" title="便條：${esc(noteName(n))}（點一下打開）"><span aria-hidden="true">📝</span> ${esc(noteName(n))}${tot?`<span class="np"> ${dn}/${tot}</span>`:""}</li>`}).join("");
+      const fl=fmShow()?fmOn(k).map(x=>`<li class="chip-f" style="--cat:${safeColor(fmColor())}" title="FM排班：${esc(x.n)} ${esc(x.t)}">${esc(x.n)} <span class="ft">${esc(x.t)}</span></li>`).join(""):"";
       h+=`<div class="day${holOf(k)?" off":""}${d.getMonth()!==m?" out":""}${k===tk?" today":""}${k===selKey?" sel":""}${dbgOf(k)?" dbg bg-"+dbgOf(k):""}" data-k="${k}" role="gridcell" tabindex="0" aria-label="${d.getMonth()+1}月${d.getDate()}日">
-        <div class="dn"><b class="dnum">${d.getDate()}</b>${sub}</div>${items||nl?`<ol>${nl}${items}</ol>`:""}</div>`}}
+        <div class="dn"><b class="dnum">${d.getDate()}</b>${sub}</div>${items||nl||fl?`<ol>${fl}${nl}${items}</ol>`:""}</div>`}}
   $("grid").innerHTML=h;fitCells();if(!userScrolled)requestAnimationFrame(()=>scrollToday());
   if(q){let n=0;for(const k in root.days)for(const it of root.days[k])if(show(it)&&it.t.toLowerCase().includes(q))n++;
     $("hint").textContent=`找到 ${n} 筆含「${$("q").value.trim()}」的事項（本月以外的請換月查看）`}
@@ -726,7 +740,7 @@ function openDay(k){openKey=k;selKey=k;setTimeout(syncDayBg,0);const d=fromKey(k
   $("shSub").textContent=[l?`農曆${l.mName}${l.dName}`:"",fs,tm,holOf(k)?`🏖 放假${holOf(k)==="補假"?"（補假）":holOf(k)==="連假"?"（連假）":""}`:""].filter(Boolean).join(" · ");
   addCatSel=filter!=="all"?filter:(addCatSel&&calCats().some(c=>c.id===addCatSel)?addCatSel:calCats()[0].id);
   if(QED.contains(document.activeElement)||document.activeElement===QED){qedSync();document.activeElement.blur()}lastRow=null;
-  renderItems();renderQuick();$("sheet").classList.add("on");document.body.classList.add("sheeton");$("veil").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
+  fmDayFill(k);renderItems();renderQuick();$("sheet").classList.add("on");document.body.classList.add("sheeton");$("veil").classList.add("on");$("sheet").setAttribute("aria-hidden","false");
   if(isDesk())setTimeout(()=>qedCaret(QED.lastElementChild),30)}
 function closeDay(){flushQuick();if($("sheet").contains(document.activeElement))document.activeElement.blur();openKey=null;$("sheet").classList.remove("on");document.body.classList.remove("sheeton");$("veil").classList.remove("on");$("sheet").setAttribute("aria-hidden","true");render();fitSheet()}
 const quickCat=()=>filter!=="all"?filter:addCatSel;
@@ -1127,6 +1141,40 @@ function scrollToday(){if(!matchMedia("(max-width:700px)").matches||document.bod
 for(const ev of ["touchmove","wheel"])window.addEventListener(ev,()=>{userScrolled=true},{passive:true});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){userScrolled=false;setTimeout(scrollToday,200)}});
 
+/* ---------- FM 排班表：連線讀取（只看不改） ---------- */
+const FM_API="https://script.google.com/macros/s/AKfycbw6I3opZp72I4syatM0zgh5DFkCeeN8Nm4wL5tYjZhHrJXriPQMlIPxGWhotlorarD1/exec";
+var FMD=null,FMV=0,FMK=null,FMSALT="",fmBusy=false,fmErr="";
+const fmLS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}};
+function fmCat(){return root.cats.find(c=>String(c.name||"").trim().toUpperCase()==="FM")}
+function fmColor(){const c=fmCat();return c?c.color:"#6fbf73"}
+function fmShow(){const c=fmCat();return !!(FMD&&c&&(filter==="all"||filter===c.id))}
+function fmOn(k){if(!FMD||!FMD.weeks)return[];const d=fromKey(k),mo=new Date(d);mo.setDate(d.getDate()-((d.getDay()+6)%7));const w=FMD.weeks[key(mo)];if(!w)return[];
+  const out=[];for(const p of FMD.roster||[]){const v=w[p.id]&&w[p.id][d.getDay()];if(v&&String(v).trim())out.push({n:p.name,t:String(v).trim()})}return out}
+function fmDayFill(k){const el=$("fmDay"),l=fmShow()?fmOn(k):[];el.hidden=!l.length;if(!l.length)return;el.style.setProperty("--fmc",safeColor(fmColor()));
+  el.innerHTML=`<b>FM 排班（從 FM排班表，要改請到 FM排班表）</b>`+l.map(x=>`${esc(x.n)}　${esc(x.t)}`).join("<br>")}
+const fmB64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function fmHash(t){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("")}
+async function fmDecrypt(env,pw){if(!FMK||FMSALT!==env.s){const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+    FMK=await crypto.subtle.deriveKey({name:"PBKDF2",salt:fmB64(env.s),iterations:200000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["decrypt"]);FMSALT=env.s}
+  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:fmB64(env.i)},FMK,fmB64(env.c));return JSON.parse(new TextDecoder().decode(pt))}
+function fmPaint(){const st=$("fmStat");if(!st)return;const on=!!fmLS("annieFmPw");$("fmOff").hidden=!on;
+  st.textContent=fmErr?fmErr:on?(FMD?`已連線 ✓ 共 ${(FMD.roster||[]).length} 位員工${fmCat()?"，排班會顯示在「全部」和「FM」分類":"（請先建立名稱為「FM」的分類）"}`:"連線中…"):"還沒連線。輸入一次密碼後這台會記住。";
+  if(openKey)fmDayFill(openKey)}
+async function fmLoad(force){const pw=fmLS("annieFmPw");if(!pw||fmBusy)return;fmBusy=true;
+  try{if(!FMD){const c=fmLS("annieFmCache");if(c){try{const o=JSON.parse(c);FMD=await fmDecrypt(o.env,pw);FMV=o.v||0;render()}catch(e){}}}
+    const tok=await fmHash("fm-shift|"+pw);
+    const r=await(await fetch(FM_API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({app:"shift",action:"get",token:tok,since:force?0:FMV})})).json();
+    if(r.err==="auth"){fmErr="FM排班表 密碼不對或已變更，請重新輸入";FMD=null;fmLS("annieFmPw",null);fmLS("annieFmCache",null);render()}
+    else if(r.ok&&r.blob&&!r.same){FMD=await fmDecrypt(r.blob,pw);FMV=r.v||0;fmErr="";fmLS("annieFmCache",JSON.stringify({v:FMV,env:r.blob}));render()}
+    else if(r.ok)fmErr="";}
+  catch(e){if(!FMD)fmErr="暫時連不上 FM排班表，稍後會再試"}
+  finally{fmBusy=false;fmPaint()}}
+$("fmGo").addEventListener("click",async()=>{const pw=$("fmPw").value.trim();if(!pw)return;fmLS("annieFmPw",pw);fmLS("annieFmCache",null);FMD=null;FMK=null;FMV=0;fmErr="";$("fmPw").value="";fmPaint();await fmLoad(true)});
+$("fmPw").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("fmGo").click()}});
+$("fmOff").addEventListener("click",()=>{fmLS("annieFmPw",null);fmLS("annieFmCache",null);FMD=null;FMK=null;FMV=0;fmErr="";render();fmPaint()});
+setTimeout(()=>fmLoad(),1200);setInterval(()=>{if(!document.hidden)fmLoad()},5*60*1000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)fmLoad()});
+
 let renderPending=false,clickTimer=null;
 /* 天氣：所在地今天起 7 天（Open-Meteo，免費、不需帳號）。拒絕定位時用新北板橋 */
 let WX={};
@@ -1211,6 +1259,7 @@ $("tSearch").addEventListener("click",()=>{const on=!document.body.classList.con
   $("tSearch").setAttribute("aria-pressed",on);if(on)setTimeout(()=>$("q").focus(),30);else{$("q").value="";refresh()}});
 $("tSet").addEventListener("click",()=>{$("sPcloud").style.display=$("pcloudBtn").style.display==="none"?"none":"block";$("setModal").classList.add("on")});
 $("sDone").addEventListener("click",()=>$("setModal").classList.remove("on"));
+setTimeout(()=>{const o=$("setModal");if(o)new MutationObserver(()=>{if(o.classList.contains("on"))fmPaint()}).observe(o,{attributes:true,attributeFilter:["class"]})},0);
 $("sCats").addEventListener("click",()=>{$("setModal").classList.remove("on");openCats()});
 $("sPcloud").addEventListener("click",()=>$("pcloudBtn").click());
 $("sLock").addEventListener("click",()=>{$("setModal").classList.remove("on");$("lock").click()});
