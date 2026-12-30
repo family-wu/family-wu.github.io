@@ -11,7 +11,7 @@ wrap.append(el('<div id="mCards"></div>'));
 document.body.append(el(`<nav id="mNav" aria-label="主選單"><button data-m="home">首頁</button><button data-m="orders">訂單</button><button class="add" data-m="new">＋ 新增</button><button data-m="stock">庫存</button><button data-m="more">更多</button></nav>`));
 document.body.append(el('<div class="scrim" id="vscrim" hidden><div class="sheet" id="vsheet"></div></div>'));
 document.body.append(el(`<div class="scrim" id="morescrim" hidden><div class="sheet" id="moresheet"><div class="sheet-head"><h2>更多</h2><button type="button" class="ghost" data-x="close">關閉</button></div>
-<button type="button" data-x="customers">客戶資料<small>地址、聯絡人、付款條件</small></button><button type="button" data-x="products">產品與定價<small>售價、工廠價、重量、棧板</small></button><button type="button" data-x="csv">匯出訂單 CSV<small>可用 Excel 開啟</small></button><button type="button" data-x="settings">設定<small>備份、還原、上鎖</small></button></div></div>`));
+<button type="button" data-x="customers">客戶資料<small>地址、聯絡人、付款條件</small></button><button type="button" data-x="products">產品與定價<small>售價、工廠價、重量、棧板</small></button><button type="button" data-x="csv">匯出訂單 CSV<small>可用 Excel 開啟</small></button><button type="button" data-x="settings">設定<small>備份、還原、登出</small></button></div></div>`));
 
 const md=s=>s?String(s).slice(5).replace('-','/'):'';
 const days=s=>Math.round((new Date(s+'T00:00')-new Date(todayStr()+'T00:00'))/864e5);

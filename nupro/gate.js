@@ -56,7 +56,7 @@ function gMutate(fn) {
       let r = await gCloud('save', { content: await gPack(), expectHash: G.hash });
       if (r.conflict) { await gPull(); fn(G.vault); r = await gCloud('save', { content: await gPack(), expectHash: G.hash }); if (r.conflict) throw new Error('資料正在別的裝置上修改，請稍後再試'); gNotify(); }
       G.hash = r.hash; gSaving('');
-    } catch (e) { gSaving(''); G.vault = JSON.parse(backup); gNotify(); if (gErr(e) === 'KEY_CHANGED') gLock('主密碼已在其他裝置更換，請重新解鎖。'); throw e; }
+    } catch (e) { gSaving(''); G.vault = JSON.parse(backup); gNotify(); if (gErr(e) === 'KEY_CHANGED') location.reload(); throw e; }
   };
   const p = G.q.then(run, run); G.q = p.catch(() => {}); return p;
 }
@@ -122,6 +122,8 @@ async function gBoot() {
     const d = await gCloud('load');
     if (!d.exists) return gShowSetup();
     const f = JSON.parse(d.content); G.salt = f.salt; G.iter = f.iter || NP.ITER; G.hash = d.hash; G._data = f.data;
+    // 不需要主密碼：用通行碼解開資料（舊的主密碼資料檔仍可用下面的方式開啟）
+    try { G.key = await gDerive(G.appKey, G.salt, G.iter); G.vault = Object.assign(gEmpty(), await gDecJSON(G._data)); return gOpen(); } catch (e) { G.key = null; }
     const rem = await gRemember.get();
     if (rem && rem.salt === G.salt && rem.exp > Date.now()) { try { G.key = rem.key; G.vault = Object.assign(gEmpty(), await gDecJSON(G._data)); return gOpen(); } catch (e) { gRemember.clear(); G.key = null; } }
     gShowUnlock();
@@ -136,25 +138,23 @@ function gShowKey(note) {
 }
 function gSaveKey() { const k = g$('gKey').value.trim(); if (!k) return gMsg('請輸入通行碼'); gLsSet({ appKey: k }); gBoot(); }
 function gShowSetup() {
-  gGate(`<p class="g-note">已連上雲端硬碟。第一次使用，請設定<b>主密碼</b>。<br>⚠️ 主密碼不會存在任何地方，<b>忘記就無法打開資料</b>，請寫在紙上收好。</p>
-  <form onsubmit="event.preventDefault();gDoSetup()"><label>主密碼（至少 8 個字元）<input id="gP1" type="password" autocomplete="new-password"></label>
-  <label>再輸入一次<input id="gP2" type="password" autocomplete="new-password"></label>
-  <label>匯入舊系統資料（選填，.json 檔）<input id="gImp" type="file" accept=".json,application/json"></label>
-  <button class="g-btn" id="gGo">建立 NuPro 系統</button></form><div id="gMsg" class="g-msg"></div>`);
+  gGate(`<p class="g-note">已連上雲端硬碟。請選擇從舊版下載的「NuPro-搬家資料」檔案，把訂單、客戶和庫存搬進來。</p>
+  <form onsubmit="event.preventDefault();gDoSetup()"><label>搬家資料（.json 檔）<input id="gImp" type="file" accept=".json,application/json" onchange="G.emptyOk=false;g$('gGo').textContent='開始使用 NuPro 系統';gMsg('')"></label>
+  <button class="g-btn" id="gGo">開始使用 NuPro 系統</button></form><div id="gMsg" class="g-msg"></div>`);
 }
 async function gDoSetup() {
-  const a = g$('gP1').value, b = g$('gP2').value, file = g$('gImp').files[0];
-  if (a.length < 8) return gMsg('主密碼至少要 8 個字元'); if (a !== b) return gMsg('兩次輸入的不一樣');
+  const file = g$('gImp').files[0];
+  if (!file && !G.emptyOk) { G.emptyOk = true; g$('gGo').textContent = '不匯入，從空白開始'; return gMsg('還沒有選擇搬家資料檔。要從空白開始的話，請再按一次。'); }
   let imp = null; if (file) { try { imp = JSON.parse(await file.text()); if (!imp || imp.app !== 'nupro-export') throw 0; } catch (e) { return gMsg('匯入檔格式不正確'); } }
   g$('gGo').disabled = true; g$('gGo').textContent = '建立中…';
   try {
-    G.salt = gB64(crypto.getRandomValues(new Uint8Array(16))); G.iter = NP.ITER; G.key = await gDerive(a, G.salt, G.iter);
+    G.salt = gB64(crypto.getRandomValues(new Uint8Array(16))); G.iter = NP.ITER; G.key = await gDerive(G.appKey, G.salt, G.iter);
     G.vault = gEmpty(); if (imp) COLLS.forEach(c => G.vault[c] = imp[c] || {});
     if (imp && imp.files) { let i = 0; for (const [id, f] of Object.entries(imp.files)) { gMsg(`正在上傳附件 ${++i}/${Object.keys(imp.files).length}…`); await gCloud('putFile', { id, content: JSON.stringify({ type: f.type, data: await gEncBytes(gUnb64(f.b64)) }) }); } }
     G.hash = null; const r = await gCloud('save', { content: await gPack(), expectHash: null });
     if (r.conflict) throw new Error('雲端已經有資料檔了，請重新整理頁面。');
-    G.hash = r.hash; gRemember.set({ key: G.key, salt: G.salt, exp: Date.now() + NP.REMEMBER_DAYS * 864e5 }); gOpen();
-  } catch (e) { g$('gGo').disabled = false; g$('gGo').textContent = '建立 NuPro 系統'; gMsg(gErr(e)); }
+    G.hash = r.hash; gOpen();
+  } catch (e) { g$('gGo').disabled = false; g$('gGo').textContent = '開始使用 NuPro 系統'; gMsg(gErr(e)); }
 }
 function gShowUnlock(note) {
   gGate(`<p class="g-note">${note ? '<b class="g-bad">' + gEsc(note) + '</b><br>' : ''}請輸入主密碼。</p>
@@ -171,14 +171,13 @@ async function gDoUnlock() {
   gOpen();
 }
 function gOpen() { g$('gate').hidden = true; g$('gate').innerHTML = ''; G.last = Date.now(); delete G._data; if (G.readyRes) { G.readyRes(); G.readyRes = null; } else gNotify(); }
-async function gLock(note) { await gRemember.clear(); G.key = null; G.vault = gEmpty(); gNotify(); try { const d = await gCloud('load'); const f = JSON.parse(d.content); G.salt = f.salt; G.iter = f.iter || NP.ITER; G.hash = d.hash; G._data = f.data; } catch (e) {} gShowUnlock(note); }
+async function gLogout() { await gRemember.clear(); gLsDel('appKey'); location.reload(); }
 
 // 自動同步其他裝置的修改；長時間沒操作會自動上鎖（若沒勾記住裝置）
-async function gSync() { if (!G.key || document.hidden) return; try { if (await gPull()) gNotify(); } catch (e) { if (gErr(e) === 'KEY_CHANGED') gLock('主密碼已在其他裝置更換，請重新解鎖。'); } }
+async function gSync() { if (!G.key || document.hidden) return; try { if (await gPull()) gNotify(); } catch (e) { if (gErr(e) === 'KEY_CHANGED') location.reload(); } }
 setInterval(gSync, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) gSync(); });
 ['click', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => G.last = Date.now(), { passive: true }));
-setInterval(async () => { if (G.key && Date.now() - G.last > NP.IDLE_MIN * 6e4) { const r = await gRemember.get(); if (!r) gLock('閒置太久已自動上鎖。'); else G.last = Date.now(); } }, 30000);
 
 // ---------- 設定：匯出備份 / 匯入 / 上鎖 ----------
 function gMenu() {
@@ -186,7 +185,7 @@ function gMenu() {
   g.innerHTML = `<div class="g-card"><h1>設定</h1>
   <button class="g-btn sec" onclick="gExport()">匯出完整備份（.json，未加密）</button>
   <button class="g-btn sec" onclick="g$('gImp2').click()">從備份檔還原（會取代目前資料）</button><input id="gImp2" type="file" accept=".json,application/json" hidden onchange="gImport(this.files[0])">
-  <button class="g-btn sec" onclick="gLock()">上鎖（這台裝置下次要輸入主密碼）</button>
+  <button class="g-btn sec" onclick="gLogout()">登出這台裝置（下次要再輸入通行碼）</button>
   <button class="g-btn" onclick="g$('gate').hidden=true">關閉</button><div id="gMsg" class="g-msg"></div>
   <p class="g-note">資料加密後存在你的 Google 雲端硬碟「NuPro 系統」資料夾，每天自動保留一份備份。</p></div>`;
 }
