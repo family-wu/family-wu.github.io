@@ -103,3 +103,9 @@
 #mNew2{display:none}
 @media (max-width:760px){#mNav [data-m=prog]{position:relative}#mNav [data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;top:4px;right:8px;background:var(--bad);color:#fff;border-radius:999px;font-size:12px;min-width:18px;line-height:18px;text-align:center}
 body[data-m=orders] #mNew2{display:block;width:100%}}
+/* ===== 快速記錄 ===== */
+#mQuick .vcard{border-color:var(--accent)}#mQuick button{min-height:44px;font-size:15px;border-radius:10px}#mQuick textarea{font-size:16px}
+#mQuick .g-chk{font-size:15px;color:var(--fg);min-height:40px}#mQuick .g-chk input{min-height:0;flex:none;width:20px;height:20px}#mQuick .vmore button{text-align:left;overflow-wrap:anywhere}#mQuick .vmore small{color:var(--muted);font-size:14px}
+.qrow{display:flex;justify-content:space-between;align-items:center;gap:12px}.qrow small{color:var(--muted);font-size:14px}.qrow button{flex:none;min-width:96px}
+@media (min-width:761px){#qBox .vcard{max-width:680px}}
+@media (max-width:760px){body[data-m=orders] #mQuick{display:none}}
