@@ -8,8 +8,8 @@ wrap.prepend(el('<div id="mHomeHead"><h1>NuPro 系統</h1><span id="mDate"></spa
 const kp=wrap.querySelector('.kpis');
 kp.before(el('<section class="mblock" id="mTodo"><h2>要處理的事</h2><div class="mlistv"></div></section>'));
 kp.before(el('<section class="mblock" id="mHome"></section>'));
-wrap.append(el('<div id="mCards"></div>'));
-document.body.append(el(`<nav id="mNav" aria-label="主選單"><button data-m="home">首頁</button><button data-m="orders">訂單</button><button class="add" data-m="new">＋ 新增</button><button data-m="stock">庫存</button><button data-m="more">更多</button></nav>`));
+wrap.append(el('<button type="button" class="primary" id="mNew2">＋ 新增訂單</button>'));wrap.append(el('<div id="mCards"></div>'));$('mNew2').onclick=()=>{back=null;openSheet()};
+document.body.append(el(`<nav id="mNav" aria-label="主選單"><button data-m="home">首頁</button><button data-m="orders">訂單</button><button data-m="prog">進度</button><button data-m="stock">庫存</button><button data-m="more">更多</button></nav>`));
 document.body.append(el('<div class="scrim" id="vscrim" hidden><div class="sheet" id="vsheet"></div></div>'));
 document.body.append(el(`<div class="scrim" id="morescrim" hidden><div class="sheet" id="moresheet"><div class="sheet-head"><h2>更多</h2><button type="button" class="ghost" data-x="close">關閉</button></div>
 <button type="button" data-x="customers">客戶資料<small>地址、聯絡人、付款條件</small></button><button type="button" data-x="products">產品與定價<small>售價、工廠價、重量、棧板</small></button><button type="button" data-x="csv">匯出訂單 CSV<small>可用 Excel 開啟</small></button>${inClaude?'<button type="button" data-x="move">匯出到新系統<small>下載完整資料檔，含照片</small></button>':'<button type="button" data-x="settings">設定<small>備份、還原、登出</small></button>'}</div></div>`));
@@ -48,7 +48,7 @@ function drawCards(){
     .sort((a,b)=>(bucket(a)==='active'?0:1)-(bucket(b)==='active'?0:1)||String(b.orderDate||'').localeCompare(String(a.orderDate||'')));
   $('mCards').innerHTML=(unpaid?'<div class="mblock"><button type="button" data-go="all">只顯示還沒收清的訂單，點此看全部</button></div>':'')+(L.map(o=>{const f=flags(o),amt=amountOf(o);
     return `<button type="button" class="mcard" data-view="${esc(o.id)}"><span class="t"><span>${esc(o.piNo||'未編號')}</span><span class="a">${amt?esc(fmtMoney(o.currency,amt)):''}</span></span><b>${esc(name(o))}</b><span class="i">${esc(itemsSummary(o))}</span>
-    <span class="p">${['cust','fact','pay','ship'].map(s=>`<span class="s-${lvl(s,o[s])}">${esc(lab(s,o[s]))}</span>`).join('')}</span>${f.length?`<span class="w">${f.map(esc).join('、')}</span>`:''}</button>`}).join('')||`<div class="empty"><strong>${orders.length?'沒有符合的訂單':'還沒有訂單'}</strong><span>${orders.length?'換一個分類或清除搜尋字。':'按下方「＋ 新增」建立第一筆。'}</span></div>`);
+    <span class="p">${['cust','fact','pay','ship'].map(s=>`<span class="s-${lvl(s,o[s])}">${esc(lab(s,o[s]))}</span>`).join('')}</span>${f.length?`<span class="w">${f.map(esc).join('、')}</span>`:''}</button>`}).join('')||`<div class="empty"><strong>${orders.length?'沒有符合的訂單':'還沒有訂單'}</strong><span>${orders.length?'換一個分類或清除搜尋字。':'按「＋ 新增訂單」建立第一筆。'}</span></div>`);
 }
 /* 訂單瀏覽頁 */
 let vid=null,payOpen=false,noteOpen=false;
@@ -66,12 +66,13 @@ function drawView(){
   <div class="vcard"><h3>日期</h3>${dt('factDue','工廠交期')}${dt('etd','預計出貨')}${dt('shipDate','實際出貨')}</div>
   <div class="vcard"><h3>品項</h3>${(o.items||[]).map(i=>`<div class="vitem"><div class="vline" style="align-items:flex-start"><span style="color:var(--fg);font-size:16px;flex:1 1 auto;min-width:0">${esc([i.model,i.nameZh||i.desc].filter(Boolean).join(' '))}</span><span style="white-space:nowrap">× ${esc(fmtQty(i.qty))} ${esc(i.unit&&i.unit!=='-'?i.unit:'')}</span></div><small>${[i.partNo&&'Part# '+i.partNo,i.price!==''&&i.price!=null&&'售價 '+fmtMoney(o.currency,i.price),i.cost!==''&&i.cost!=null&&'工廠 NT$'+num(i.cost).toLocaleString('en-US')].filter(Boolean).map(esc).join(' · ')}</small></div>`).join('')||'<span style="color:var(--muted)">還沒有品項</span>'}</div>
   ${o.buyerAttn||o.buyerEmail||o.buyerTel?`<div class="vcard"><h3>聯絡人</h3>${[['姓名',o.buyerAttn],['Email',o.buyerEmail],['電話',o.buyerTel]].filter(x=>x[1]).map(x=>`<div class="vline"><span>${x[0]}</span><span style="user-select:text">${esc(x[1])}</span></div>`).join('')}</div>`:''}
+  ${(k=>k?`<div class="vcard"><h3>會議進度</h3><div>${esc(k.no+'. '+k.title)}（${esc(k.status)}）</div>${k.last?`<div class="vnote" style="color:var(--muted)">${esc(k.last.head+' '+k.last.text)}</div>`:''}<button type="button" data-v="prog" data-t="${esc(k.id)}">寫進度</button></div>`:'')(window.nupTaskFor&&nupTaskFor(o))}
   <div class="vcard"><h3>備註</h3>${noteOpen?`<textarea id="vNote" rows="6">${esc(o.notes||'')}</textarea><div class="vbtns"><button type="button" data-v="notecancel">取消</button><button type="button" class="primary" data-v="notesave">儲存備註</button></div>`:`${o.notes?`<div class="vnote">${esc(o.notes)}</div>`:''}${canWrite?`<button type="button" data-v="note">${o.notes?'修改備註':'＋ 寫備註'}</button>`:''}`}</div>
   <div class="vbtns"><button type="button" class="primary full" data-v="docs">產生 PI / CI / PL / 工廠訂單</button><button type="button" data-v="files">照片與附件${at?`（${at}）`:''}</button><button type="button" data-v="edit">編輯全部資料</button>${mail&&!inClaude?`<button type="button" data-v="mail" data-h="mailto:${esc(mail)}">寫 Email</button>`:''}${tel.length>5&&!inClaude?`<button type="button" data-v="tel" data-h="tel:${esc(tel)}">打電話</button>`:''}</div>`;
 }
 function openView(id){vid=id;payOpen=noteOpen=false;$('vscrim').hidden=false;drawView();$('vsheet').scrollTop=0}
 function closeView(){vid=null;$('vscrim').hidden=true}
-async function patch(p,msg){try{await db.collection('orders').doc(vid).update(Object.assign(p,{updatedAt:new Date().toISOString()}));toast(msg);return true}catch(e){handleErr(e);return false}}
+async function patch(p,msg){if(window.nupArm)nupArm(vid);try{await db.collection('orders').doc(vid).update(Object.assign(p,{updatedAt:new Date().toISOString()}));toast(msg);return true}catch(e){handleErr(e);return false}}
 $('vsheet').addEventListener('change',e=>{const t=e.target;
   if(t.dataset.vs)quickSet(vid,t.dataset.vs,t.value);
   else if(t.dataset.vd)patch({[t.dataset.vd]:t.value},'日期已儲存')});
@@ -83,6 +84,7 @@ $('vsheet').addEventListener('click',async e=>{const b=e.target.closest('[data-v
     if(await patch({received:rec,payDate:date,pay:rec>=amountOf(o)-.001?'paid':'deposit'},'已登記收款 '+fmtMoney(o.currency,n)))payOpen=false;drawView()}
   else if(a==='note'){noteOpen=true;drawView();$('vNote').focus()} else if(a==='notecancel'){noteOpen=false;drawView()}
   else if(a==='notesave'){const v=$('vNote').value.trim();b.disabled=true;if(await patch({notes:v},'備註已儲存')){noteOpen=false;drawView()}else b.disabled=false}
+  else if(a==='prog'){closeView();nupProgress(b.dataset.t)}
   else if(a==='mail'||a==='tel')location.href=b.dataset.h;
   else if(['docs','files','edit'].includes(a)){closeView();openSheet(id);if(a!=='edit')selectTab(a==='docs'?'t-docs':'t-files');back=id}
 });
@@ -111,7 +113,7 @@ function go(m){document.body.dataset.m=m;document.querySelectorAll('#mNav [data-
 function act(x){$('morescrim').hidden=true;
   if(x==='stock')openStock();else if(x==='customers'||x==='products')openMaster(x);else if(x==='csv')exportCsv();else if(x==='settings')gMenu();else if(x==='move')exportForNew()}
 $('mNav').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m;
-  if(m==='new'){back=null;openSheet()}else if(m==='stock')openStock();else if(m==='more')$('morescrim').hidden=false;else{if(m==='orders'){unpaid=false;drawCards()}go(m)}});
+  if(m==='prog')nupProgress();else if(m==='stock')openStock();else if(m==='more')$('morescrim').hidden=false;else{if(m==='orders'){unpaid=false;drawCards()}go(m)}});
 document.addEventListener('click',e=>{const v=e.target.closest('[data-view]');if(v)return openView(v.dataset.view);
   const x=e.target.closest('[data-x]');if(x)return act(x.dataset.x);
   const g=e.target.closest('[data-go]');if(g){unpaid=g.dataset.go==='unpaid';filter=g.dataset.go==='active'?'active':'all';window.renderList();go('orders')}});

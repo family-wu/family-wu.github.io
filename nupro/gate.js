@@ -2,7 +2,7 @@
 const NP = { GAS_URL: 'https://script.google.com/macros/s/AKfycbySLakF9bJgglywgZbc7Kelc-QvWannkFEqdexZWm995yLK7hoYAcYGeW6Sfz8EZG1V/exec', LS: 'nupro:main', ITER: 310000, IDLE_MIN: 30, REMEMBER_DAYS: 30 };
 const G = { appKey: null, salt: null, iter: NP.ITER, key: null, hash: null, vault: null, ready: null, readyRes: null, subs: {}, q: Promise.resolve(), blobs: {}, last: Date.now() };
 G.ready = new Promise(r => G.readyRes = r);
-const COLLS = ['orders', 'products', 'customers', 'stock', 'stockLog'];
+const COLLS = ['orders', 'products', 'customers', 'stock', 'stockLog', 'tasks', 'pending', 'meta'];
 const g$ = id => document.getElementById(id);
 const gEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function gLs() { try { return JSON.parse(localStorage.getItem(NP.LS) || '{}'); } catch (e) { return {}; } }
