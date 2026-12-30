@@ -1,6 +1,7 @@
 /* ===== 手機優先介面（疊在原本系統上，資料與文件功能共用） ===== */
 (function(){
 const phone=()=>matchMedia('(max-width:760px)').matches;
+const inClaude=typeof window.gMenu!=='function'; // Claude 版：沒有設定頁，也不能直接開 mailto / tel
 const el=(html)=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild};
 const wrap=document.querySelector('.wrap');
 wrap.prepend(el('<div id="mHomeHead"><h1>NuPro 系統</h1><span id="mDate"></span></div>'));
@@ -11,7 +12,7 @@ wrap.append(el('<div id="mCards"></div>'));
 document.body.append(el(`<nav id="mNav" aria-label="主選單"><button data-m="home">首頁</button><button data-m="orders">訂單</button><button class="add" data-m="new">＋ 新增</button><button data-m="stock">庫存</button><button data-m="more">更多</button></nav>`));
 document.body.append(el('<div class="scrim" id="vscrim" hidden><div class="sheet" id="vsheet"></div></div>'));
 document.body.append(el(`<div class="scrim" id="morescrim" hidden><div class="sheet" id="moresheet"><div class="sheet-head"><h2>更多</h2><button type="button" class="ghost" data-x="close">關閉</button></div>
-<button type="button" data-x="customers">客戶資料<small>地址、聯絡人、付款條件</small></button><button type="button" data-x="products">產品與定價<small>售價、工廠價、重量、棧板</small></button><button type="button" data-x="csv">匯出訂單 CSV<small>可用 Excel 開啟</small></button><button type="button" data-x="settings">設定<small>備份、還原、登出</small></button></div></div>`));
+<button type="button" data-x="customers">客戶資料<small>地址、聯絡人、付款條件</small></button><button type="button" data-x="products">產品與定價<small>售價、工廠價、重量、棧板</small></button><button type="button" data-x="csv">匯出訂單 CSV<small>可用 Excel 開啟</small></button>${inClaude?'<button type="button" data-x="move">匯出到新系統<small>下載完整資料檔，含照片</small></button>':'<button type="button" data-x="settings">設定<small>備份、還原、登出</small></button>'}</div></div>`));
 
 const md=s=>s?String(s).slice(5).replace('-','/'):'';
 const days=s=>Math.round((new Date(s+'T00:00')-new Date(todayStr()+'T00:00'))/864e5);
@@ -64,8 +65,9 @@ function drawView(){
    ${left>0&&canWrite?(payOpen?`<label>這次收到（${esc(o.currency||'USD')}）<input id="vAmt" type="number" inputmode="decimal" step="any" min="0" value="${left}"></label><label>收款日期<input id="vDate" type="date" value="${todayStr()}"></label><div class="vbtns"><button type="button" data-v="paycancel">取消</button><button type="button" class="primary" data-v="paysave">確認收款</button></div>`:'<button type="button" data-v="pay">登記收款</button>'):''}</div>
   <div class="vcard"><h3>日期</h3>${dt('factDue','工廠交期')}${dt('etd','預計出貨')}${dt('shipDate','實際出貨')}</div>
   <div class="vcard"><h3>品項</h3>${(o.items||[]).map(i=>`<div class="vitem"><div class="vline" style="align-items:flex-start"><span style="color:var(--fg);font-size:16px;flex:1 1 auto;min-width:0">${esc([i.model,i.nameZh||i.desc].filter(Boolean).join(' '))}</span><span style="white-space:nowrap">× ${esc(fmtQty(i.qty))} ${esc(i.unit&&i.unit!=='-'?i.unit:'')}</span></div><small>${[i.partNo&&'Part# '+i.partNo,i.price!==''&&i.price!=null&&'售價 '+fmtMoney(o.currency,i.price),i.cost!==''&&i.cost!=null&&'工廠 NT$'+num(i.cost).toLocaleString('en-US')].filter(Boolean).map(esc).join(' · ')}</small></div>`).join('')||'<span style="color:var(--muted)">還沒有品項</span>'}</div>
+  ${o.buyerAttn||o.buyerEmail||o.buyerTel?`<div class="vcard"><h3>聯絡人</h3>${[['姓名',o.buyerAttn],['Email',o.buyerEmail],['電話',o.buyerTel]].filter(x=>x[1]).map(x=>`<div class="vline"><span>${x[0]}</span><span style="user-select:text">${esc(x[1])}</span></div>`).join('')}</div>`:''}
   <div class="vcard"><h3>備註</h3>${noteOpen?`<textarea id="vNote" rows="6">${esc(o.notes||'')}</textarea><div class="vbtns"><button type="button" data-v="notecancel">取消</button><button type="button" class="primary" data-v="notesave">儲存備註</button></div>`:`${o.notes?`<div class="vnote">${esc(o.notes)}</div>`:''}${canWrite?`<button type="button" data-v="note">${o.notes?'修改備註':'＋ 寫備註'}</button>`:''}`}</div>
-  <div class="vbtns"><button type="button" class="primary full" data-v="docs">產生 PI / CI / PL / 工廠訂單</button><button type="button" data-v="files">照片與附件${at?`（${at}）`:''}</button><button type="button" data-v="edit">編輯全部資料</button>${mail?`<button type="button" data-v="mail" data-h="mailto:${esc(mail)}">寫 Email</button>`:''}${tel.length>5?`<button type="button" data-v="tel" data-h="tel:${esc(tel)}">打電話</button>`:''}</div>`;
+  <div class="vbtns"><button type="button" class="primary full" data-v="docs">產生 PI / CI / PL / 工廠訂單</button><button type="button" data-v="files">照片與附件${at?`（${at}）`:''}</button><button type="button" data-v="edit">編輯全部資料</button>${mail&&!inClaude?`<button type="button" data-v="mail" data-h="mailto:${esc(mail)}">寫 Email</button>`:''}${tel.length>5&&!inClaude?`<button type="button" data-v="tel" data-h="tel:${esc(tel)}">打電話</button>`:''}</div>`;
 }
 function openView(id){vid=id;payOpen=noteOpen=false;$('vscrim').hidden=false;drawView();$('vsheet').scrollTop=0}
 function closeView(){vid=null;$('vscrim').hidden=true}
@@ -107,7 +109,7 @@ $('mClose').addEventListener('click',e=>{if(phone()&&$('msheet').dataset.mode===
 /* 下方選單 */
 function go(m){document.body.dataset.m=m;document.querySelectorAll('#mNav [data-m]').forEach(b=>b.dataset.m===m?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0)}
 function act(x){$('morescrim').hidden=true;
-  if(x==='stock')openStock();else if(x==='customers'||x==='products')openMaster(x);else if(x==='csv')exportCsv();else if(x==='settings')gMenu()}
+  if(x==='stock')openStock();else if(x==='customers'||x==='products')openMaster(x);else if(x==='csv')exportCsv();else if(x==='settings')gMenu();else if(x==='move')exportForNew()}
 $('mNav').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m;
   if(m==='new'){back=null;openSheet()}else if(m==='stock')openStock();else if(m==='more')$('morescrim').hidden=false;else{if(m==='orders'){unpaid=false;drawCards()}go(m)}});
 document.addEventListener('click',e=>{const v=e.target.closest('[data-view]');if(v)return openView(v.dataset.view);
