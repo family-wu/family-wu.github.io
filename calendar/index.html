@@ -71,6 +71,7 @@ button{cursor:pointer}
   <input id="q" class="search" type="search" placeholder="搜尋…" aria-label="搜尋事項和記事">
   <div class="nav" id="nav">
     <button class="btn icon" id="prev" aria-label="上個月">‹</button>
+    <button class="btn" id="fitBtn" title="切換：每格顯示全部內容（往下捲動）／整個月塞進一頁">展開全部</button>
     <button class="btn" id="todayBtn">今天</button>
     <button class="btn icon" id="next" aria-label="下個月">›</button>
   </div>
@@ -363,7 +364,7 @@ button{cursor:pointer}
     <div class="fmday" id="fmDay" hidden></div>
     <ul class="qlist" id="qList" hidden></ul>
     <div class="qed" id="qEd" contenteditable="true" role="textbox" aria-multiline="true" aria-label="這天的事項，一行一筆；可以一次反白好幾行複製" spellcheck="false" autocapitalize="off"></div></div>
-  <details class="more"><summary>換分類、調整順序</summary><p class="dhint">鍵盤收起時，在上面按住任一行就能拖曳；這裡按住任一行（或 ☰）拖曳也行</p><ol class="items" id="items"></ol></details><div class="ver">版本 70</div>
+  <details class="more"><summary>換分類、調整順序</summary><p class="dhint">鍵盤收起時，在上面按住任一行就能拖曳；這裡按住任一行（或 ☰）拖曳也行</p><ol class="items" id="items"></ol></details><div class="ver">版本 71</div>
   <form class="add" id="addForm" hidden><input id="addInput" placeholder="輸入事項，按 Enter 新增" autocomplete="off" aria-label="新增事項">
     <select id="addCat" aria-label="分類"></select><button class="btn" type="submit">新增</button></form>
 </aside>
@@ -442,7 +443,17 @@ button{cursor:pointer}
   .day.drop{background:color-mix(in srgb,var(--gold) 22%,transparent)!important;outline:2px dashed var(--gold);outline-offset:-3px}
   .day input.inl{width:100%;box-sizing:border-box;font:inherit;border:1.5px solid var(--gold);border-radius:4px;padding:1px 4px;background:var(--panel);color:var(--ink);outline:none}
   .hint{font-size:12.5px;padding:3px 0}
+  /* 展開全部：每格顯示所有內容、文字換行，月曆往下捲；年月、分類、星期固定在上方 */
+  body.xall:not(.notes){height:auto;min-height:100%}
+  body.xall:not(.notes) .top{position:sticky;top:0;z-index:6;background:var(--bg)}
+  body.xall:not(.notes) #calView{height:auto;padding-bottom:40px}
+  body.xall:not(.notes) .grid{grid-template-rows:auto;grid-auto-rows:minmax(120px,auto)}
+  body.xall:not(.notes) .dow{position:sticky;top:calc(var(--toph,64px) - 1px);z-index:4;background:var(--bg);border-bottom:1px solid var(--line)}
+  body.xall:not(.notes) .day,body.xall:not(.notes) .day ol{overflow:visible}
+  body.xall:not(.notes) .day li.chip-i,body.xall:not(.notes) .day li.chip-n{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.35}
 }
+#fitBtn{display:none}
+@media(min-width:701px) and (pointer:fine){body:not(.notes) #fitBtn{display:inline-block}}
 .fab{position:fixed;right:18px;bottom:24px;width:58px;height:58px;border-radius:50%;border:0;background:var(--gold);color:#1d1b16;font-size:32px;line-height:1;box-shadow:0 8px 22px rgb(0 0 0 / .25);z-index:9;display:flex;align-items:center;justify-content:center}
 body.notes .fab{display:none}
 @media(max-width:700px){
@@ -1139,7 +1150,7 @@ $("back").addEventListener("click",()=>closeDay());
 
 /* 手機：打開 App 時自動捲到今天那一週（自己滑過之後就不再自動捲） */
 var userScrolled=false;
-function scrollToday(){if(!matchMedia("(max-width:700px)").matches||document.body.classList.contains("notes")||document.body.classList.contains("sheeton"))return;
+function scrollToday(){if(!(matchMedia("(max-width:700px)").matches||(isDesk()&&document.body.classList.contains("xall")))||document.body.classList.contains("notes")||document.body.classList.contains("sheeton"))return;
   const t=document.querySelector(".day.today");if(!t)return;const r=t.getBoundingClientRect();
   const dw=document.querySelector(".dow"),hd=dw?dw.offsetHeight+(parseFloat(getComputedStyle(dw).top)||0):0;
   if(r.top>=hd&&r.bottom<=innerHeight-76)return;window.scrollTo({top:Math.max(0,r.top+scrollY-hd-4)})}
@@ -1180,6 +1191,11 @@ $("fmOff").addEventListener("click",()=>{fmLS("annieFmPw",null);fmLS("annieFmCac
 setTimeout(()=>fmLoad(),1200);setInterval(()=>{if(!document.hidden)fmLoad()},5*60*1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)fmLoad()});
 
+/* 電腦版：展開全部／一頁顯示 切換（記在這台） */
+{const set=on=>{document.body.classList.toggle("xall",on);$("fitBtn").textContent=on?"一頁顯示":"展開全部";try{localStorage.setItem("annieXall",on?"1":"0")}catch(e){}};
+ let v=null;try{v=localStorage.getItem("annieXall")}catch(e){}set(v!=="0");
+ $("fitBtn").addEventListener("click",()=>{set(!document.body.classList.contains("xall"));render();userScrolled=false;requestAnimationFrame(()=>scrollToday())})}
+
 let renderPending=false,clickTimer=null;
 /* 天氣：所在地今天起 7 天（Open-Meteo，免費、不需帳號）。拒絕定位時用新北板橋 */
 let WX={};
@@ -1198,7 +1214,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 const isDesk=()=>matchMedia("(min-width:701px) and (pointer:fine)").matches;
 /* 電腦版：格子固定高度，放不下時顯示「還有 N 筆」 */
 function fitCells(){const top=document.querySelector(".top");if(top)document.documentElement.style.setProperty("--toph",top.offsetHeight+"px");
-  if(!isDesk())return;
+  if(!isDesk()||document.body.classList.contains("xall"))return;
   for(const ol of $("grid").querySelectorAll(".day ol")){const lis=[...ol.children];if(ol.scrollHeight<=ol.clientHeight+1)continue;
     const lim=ol.getBoundingClientRect().top+ol.clientHeight-20;let hidden=0;const bs=lis.map(li=>li.getBoundingClientRect().bottom);lis.forEach((li,i)=>{if(bs[i]>lim){li.style.display="none";hidden++}});
     if(hidden)ol.insertAdjacentHTML("beforeend",`<li class="more">還有 ${hidden} 筆…</li>`)}}
